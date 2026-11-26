@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { documentSetup } from '$lib/document-assistant';
   import PlaygroundChat from './PlaygroundChat.svelte';
 
   let { data, form } = $props();
@@ -11,6 +12,9 @@
 <header class="page-head">
   <div>
     <h1>Playground</h1>
+    {#if data.setup}
+      <p class="page-context">Passaggio 3 di 3 · Prova l’assistente</p>
+    {/if}
     {#if data.conversationId}
       <p class="muted small">Conversazione <code>{data.conversationId}</code></p>
     {/if}
@@ -36,11 +40,11 @@
     {#if data.assistants.length === 0}
       <p class="empty">Nessun assistente disponibile.</p>
     {:else}
-      <form method="POST" action="?/create">
+      <form method="POST" action={data.setup ? `?/create&${documentSetup}` : '?/create'}>
         <label for="assistant_id">Assistente</label>
         <select id="assistant_id" name="assistant_id" required>
           {#each data.assistants as assistant (assistant.id)}
-            <option value={assistant.id}>{assistant.name} · {assistant.model}</option>
+            <option value={assistant.id} selected={assistant.id === data.selectedAssistantId}>{assistant.name} · {assistant.model}</option>
           {/each}
         </select>
         <button type="submit">Apri playground</button>
@@ -48,6 +52,9 @@
     {/if}
   </section>
 {:else}
+  {#if data.setup && data.messages.length === 0}
+    <p class="notice">Fai una domanda a cui risponde uno dei documenti caricati. Apri la fonte sotto la risposta per leggere il passaggio citato.</p>
+  {/if}
   <PlaygroundChat
     conversationId={data.conversationId}
     initialMessages={data.messages}

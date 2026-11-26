@@ -1,9 +1,10 @@
 import { fail, redirect } from '@sveltejs/kit';
+import { documentSetup } from '$lib/document-assistant';
 import { clientFor, gatewayMessage } from '$lib/server/gateway';
 
 export const load = async ({ locals, url }) => {
-  console.log('PLAYGROUND_URL', url.href);
   const client = clientFor(locals.session!.apiKey);
+  const setup = url.searchParams.get('setup') === 'documents';
   try {
     const assistants = await client.assistants.list();
     const conversationId = url.searchParams.get('conversation') ?? '';
@@ -19,6 +20,8 @@ export const load = async ({ locals, url }) => {
     return {
       assistants,
       conversationId,
+      setup,
+      selectedAssistantId: url.searchParams.get('assistant'),
       messages,
       conversationError,
       principal: locals.session!.principal,
@@ -27,6 +30,8 @@ export const load = async ({ locals, url }) => {
     return {
       assistants: [],
       conversationId: '',
+      setup,
+      selectedAssistantId: null,
       messages: [],
       conversationError: gatewayMessage(error),
       principal: locals.session!.principal,
@@ -35,7 +40,7 @@ export const load = async ({ locals, url }) => {
 };
 
 export const actions = {
-  create: async ({ request, locals }) => {
+  create: async ({ request, locals, url }) => {
     const data = await request.formData();
     const assistantId = String(data.get('assistant_id') ?? '');
     if (!assistantId) return fail(422, { error: 'Seleziona un assistente.' });
@@ -43,7 +48,8 @@ export const actions = {
       const conversation = await clientFor(locals.session!.apiKey).conversations.create({
         assistant_id: assistantId,
       });
-      throw redirect(303, `/playground?conversation=${conversation.id}`);
+      const setup = url.searchParams.get('setup') === 'documents';
+      throw redirect(303, `/playground?conversation=${conversation.id}${setup ? `&${documentSetup}` : ''}`);
     } catch (cause) {
       if (isRedirect(cause)) throw cause;
       return fail(statusOf(cause), { error: gatewayMessage(cause) });

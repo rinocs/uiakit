@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { documentSetup } from '$lib/document-assistant';
+
   let { data, form } = $props();
 </script>
 
@@ -8,7 +10,11 @@
 
 <header class="page-head">
   <div>
-    <h1>Knowledge base</h1>
+    <h1>{data.setup ? 'Scegli le fonti' : 'Knowledge base'}</h1>
+    {#if data.setup}
+      <p class="page-context">Passaggio 1 di 3 · Fonti</p>
+      <p class="muted">Crea una base per i tuoi file oppure apri una base esistente.</p>
+    {/if}
   </div>
 </header>
 
@@ -25,7 +31,7 @@
       <ul class="list">
         {#each data.knowledgeBases as kb}
           <li>
-            <a href={`/knowledge-bases/${kb.id}`}>
+            <a href={`/knowledge-bases/${kb.id}${data.setup ? `?${documentSetup}` : ''}`}>
               <strong>{kb.name}</strong>
               <span class="muted">revisione {kb.revision} · versione {kb.active_version}</span>
             </a>
@@ -38,13 +44,14 @@
   {#if data.principal.role !== 'reader'}
     <div class="panel">
       <h2>Nuova knowledge base</h2>
-      <form method="POST" action="?/create">
+      <form method="POST" action={data.setup ? `?/create&${documentSetup}` : '?/create'}>
         <label for="name">Nome</label>
         <input id="name" name="name" maxlength="200" required value={form?.values?.name ?? ''} />
 
         <label for="description">Descrizione</label>
         <textarea id="description" name="description" rows="3" maxlength="4000">{form?.values?.description ?? ''}</textarea>
 
+        {#if !data.setup}
         <fieldset>
           <legend>Chunking</legend>
           <label for="chunk_size">Dimensione chunk</label>
@@ -53,6 +60,7 @@
           <input id="chunk_overlap" name="chunk_overlap" type="number" min="0" max="7999" value={form?.values?.chunk_overlap ?? '200'} required />
           <p class="hint">L'overlap deve essere inferiore alla dimensione del chunk.</p>
         </fieldset>
+        {/if}
 
         <button type="submit">Crea knowledge base</button>
         {#if form?.error}

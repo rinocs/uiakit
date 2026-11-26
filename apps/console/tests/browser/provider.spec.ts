@@ -6,52 +6,43 @@ async function login(page: import('@playwright/test').Page, key: string) {
   await page.getByRole('button', { name: 'Accedi' }).click();
 }
 
-test('admin configures the provider and manages the model catalog', async ({ page }) => {
+test('admin configures a provider and makes its model available in the assistant catalog', async ({ page }) => {
   await login(page, 'admin-key');
-
   await page.goto('/provider');
-  await expect(page.getByRole('heading', { name: 'Provider', exact: true, level: 1 })).toBeVisible();
-  await expect(page.getByRole('cell', { name: 'test-model', exact: true })).toBeVisible();
+  await expect(page.getByRole('row', { name: /default/ })).toBeVisible();
+  await page.getByLabel('Identificativo', { exact: true }).fill('support');
+  await page.getByLabel('Nome', { exact: true }).fill('Supporto');
+  await page.getByLabel('Base URL').fill('http://provider.local/v1');
+  await page.getByLabel(/Max output tokens/).fill('2048');
+  await page.getByLabel('Identificativo modello').fill('new-model');
+  await page.getByRole('button', { name: 'Aggiungi modello' }).click();
+  await expect(page.getByText('new-model', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Crea provider' }).click();
+
+  await expect(page.getByRole('heading', { name: 'support', exact: true })).toBeVisible();
+  await page.getByLabel('Chiave API').fill('test-provider-secret');
+  await page.getByRole('button', { name: 'Salva chiave' }).click();
+  await expect(page.getByText('Chiave configurata', { exact: true })).toBeVisible();
+  expect(await page.content()).not.toContain('test-provider-secret');
+  await page.getByRole('button', { name: 'Scopri modelli dal provider' }).click();
+  await expect(page.getByText('extra-model', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Aggiungi extra-model' }).click();
+  await expect(page.getByRole('button', { name: 'Rimuovi extra-model' })).toBeVisible();
 
   await page.getByLabel('Base URL').fill('http://provider.local/v2');
-  await page.getByLabel('Max output tokens · 1–8192').fill('2048');
   await page.getByRole('button', { name: 'Salva provider' }).click();
   await expect(page.getByText('Configurazione provider salvata.')).toBeVisible();
   await expect(page.getByLabel('Base URL')).toHaveValue('http://provider.local/v2');
 
-  await page.getByRole('button', { name: 'Scopri modelli dal provider' }).click();
-  const discovery = page.getByText('Modelli esposti dal provider').locator('..');
-  await expect(discovery).toContainText('extra-model');
-
-  const id = `catalog-model-${Date.now()}`;
-  await page.getByLabel('Identificativo modello').fill(id);
-  await page.getByLabel('Finestra di contesto').fill('4096');
-  await page.getByRole('button', { name: 'Aggiungi modello' }).click();
-  await expect(page.getByRole('cell', { name: id, exact: true })).toBeVisible();
-
-  const addedRow = page.getByRole('row', { name: new RegExp(id) });
-  await page.setViewportSize({ width: 390, height: 844 });
-  await addedRow.getByRole('button', { name: 'Abilita tool calling' }).scrollIntoViewIfNeeded();
-  await expect(addedRow.getByRole('button', { name: 'Abilita tool calling' })).toBeVisible();
-  await addedRow.getByRole('button', { name: 'Abilita tool calling' }).click();
-  await expect(addedRow).toContainText('tool_calling');
-  await expect(addedRow).toContainText('4096');
-  await expect(addedRow.getByRole('button', { name: 'Abilita tool calling' })).toHaveCount(0);
-  await page.setViewportSize({ width: 1280, height: 720 });
-
-  await page.goto('/models');
-  await expect(page.getByRole('cell', { name: id, exact: true })).toBeVisible();
-
-  await page.goto('/provider');
-  const row = page.getByRole('row', { name: new RegExp(id) });
-  await row.getByRole('button', { name: 'Rimuovi' }).click();
-  await expect(page.getByRole('cell', { name: id, exact: true })).toHaveCount(0);
+  await page.goto('/assistants');
+  await expect(page.getByLabel('Modello').locator('option[value="support/extra-model"]')).toHaveCount(1);
 });
 
-test('readers cannot manage the provider', async ({ page }) => {
+test('readers cannot manage providers', async ({ page, context }) => {
   await login(page, 'reader-key');
-
   await page.goto('/provider');
-  await expect(page.getByText(/riservata agli amministratori con gli scope/)).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Salva provider' })).toHaveCount(0);
+  await expect(page.getByRole('alert')).toContainText('Serve il ruolo admin');
+  await expect(page.getByRole('button', { name: 'Crea provider' })).toHaveCount(0);
+  const response = await context.request.post('/providers?/create', { form: { id: 'forbidden' } });
+  expect(await response.json()).toMatchObject({ type: 'failure', status: 403 });
 });

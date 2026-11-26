@@ -1,6 +1,7 @@
 import { fail, redirect } from '@sveltejs/kit';
-import { clientFor } from '$lib/server/gateway';
-import { canManage, denied, providerMessage } from '$lib/server/provider-access';
+import type { ProviderModel } from '@universal-ai-kit/sdk';
+import { gatewayStatus } from '$lib/server/gateway';
+import { canManage, providerMessage, providerProfiles } from '$lib/server/provider-access';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => {
@@ -10,7 +11,7 @@ export const load: PageServerLoad = async ({ locals }) => {
     return { profiles: [], canManage: false, forbidden: true, error: null };
   }
   try {
-    const profiles = await clientFor(locals.session!.apiKey).providers.list();
+    const profiles = await providerProfiles(locals).list();
     return { profiles, canManage: canManage(locals), forbidden: false, error: null };
   } catch (error) {
     return { profiles: [], canManage: false, forbidden: false, error: providerMessage(error) };
@@ -19,7 +20,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 
 export const actions: Actions = {
   create: async ({ request, locals }) => {
-    if (!canManage(locals)) return denied() as never;
+    if (!canManage(locals)) return fail(403, { error: 'Permessi insufficienti.' });
     const data = await request.formData();
     const id = String(data.get('id') ?? '').trim();
     if (!/^[a-z0-9][a-z0-9-]{0,31}$/.test(id)) {
@@ -35,26 +36,26 @@ export const actions: Actions = {
       return fail(422, { error: 'Max output tokens deve essere compreso tra 1 e 8192.' });
     }
     const modelsRaw = String(data.get('models') ?? '[]');
-    let models: unknown[];
+    let models: ProviderModel[];
     try { models = JSON.parse(modelsRaw); } catch { models = []; }
     if (!Array.isArray(models) || models.length === 0) {
       return fail(422, { error: 'Aggiungi almeno un modello.' });
     }
     try {
-      await clientFor(locals.session!.apiKey).providers.create({
+      await providerProfiles(locals).create({
         id, name, provider, base_url: baseUrl, max_output_tokens: maxOutputTokens, models,
-      } as never);
+      });
     } catch (error) {
-      return fail(502, { error: providerMessage(error) });
+      return fail(gatewayStatus(error) ?? 502, { error: providerMessage(error) });
     }
-    throw redirect(303, '/providers');
+    redirect(303, `/providers/${id}`);
   },
   remove: async ({ request, locals }) => {
-    if (!canManage(locals)) return denied() as never;
+    if (!canManage(locals)) return fail(403, { error: 'Permessi insufficienti.' });
     const data = await request.formData();
     const id = String(data.get('id') ?? '');
     try {
-      await clientFor(locals.session!.apiKey).providers.remove(id);
+      await providerProfiles(locals).remove(id);
     } catch (error) {
       const code = (error as { code?: string })?.code;
       if (code === 'profile_in_use') {

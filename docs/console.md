@@ -33,9 +33,11 @@ missing UI control does not grant scope.
   Each save creates a new version with `If-Match`; a conflict of
   version is shown without overwriting.
 - Public model catalog.
-- Provider configuration for admins: provider kind, base URL, secret reference,
-  max output tokens and the model catalog used by assistants. Model discovery
-  queries the provider through the runtime; secrets are never stored or shown.
+- Provider configuration for admins: provider kind, base URL, max output tokens
+  and the model catalog used by assistants. Model discovery queries the provider
+  through the runtime. To save a provider key from the console, configure
+  `UAI_SECRET_KEY` on the gateway with a base64-encoded 32-byte key. Stored provider
+  keys are encrypted by the gateway and only their status appears in the console.
 - Credential management for admins: list, create, rotate and revoke. The new
   key is shown once in the action response and never in the URL; role and scopes
   remain validated by the gateway, and the current credential cannot be rotated
@@ -47,6 +49,26 @@ Also available are KB/documents (upload, job, reindex, export, source),
 read-only tools, installed plugins, and immutable binding approvals.
 Conversations, runs and playgrounds with SSE/cancel/quotes are available in
 M5-09; the playground uses a server-side SSE proxy and does not expose the key.
+
+## Try a document assistant
+
+Start the [full RAG stack](guide.md#23-start) with a working chat model, embedding
+model, worker and Qdrant. Sign in and choose **Crea un assistente dai tuoi documenti**
+on the dashboard.
+
+1. Create a knowledge base and upload a document. After text extraction, choose
+   **Indicizza documenti** and wait for the index to become active. You can also
+   select an existing knowledge base. The console reuses a compatible active
+   index and offers to rebuild it when it uses a different embedding model.
+2. Name the assistant, select a chat model and optionally edit the prompt. The
+   console associates the knowledge base and enables `builtin.rag` at creation.
+3. Open the Playground with the new assistant selected. Ask a question the
+   document answers and open a citation to see the source passage.
+
+Compose passes the same `EMBEDDING_*` model identity to the console, worker and
+runtime. For a manual deployment, set `EMBEDDING_PROVIDER`, `EMBEDDING_MODEL`,
+`EMBEDDING_VERSION` and `EMBEDDING_DIMENSION` consistently across all three. The
+embedding endpoint and credentials belong to the worker and runtime.
 
 ## Deployment
 

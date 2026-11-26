@@ -1,4 +1,16 @@
 name: ${COMPOSE_PROJECT_NAME:-uai}
+x-embedding-identity: &embedding-identity
+  EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-ollama}
+  EMBEDDING_MODEL: ${EMBEDDING_MODEL:-nomic-embed-text}
+  EMBEDDING_VERSION: ${EMBEDDING_VERSION:-nomic-embed-text-v1.5}
+  EMBEDDING_DIMENSION: ${EMBEDDING_DIMENSION:-768}
+x-retrieval-environment: &retrieval-environment
+  <<: *embedding-identity
+  EMBEDDING_BATCH_SIZE: ${EMBEDDING_BATCH_SIZE:-32}
+  EMBEDDING_BASE_URL: ${EMBEDDING_BASE_URL:-http://ollama:11434}
+  EMBEDDING_API_KEY: ${EMBEDDING_API_KEY:-}
+  EMBEDDING_API_KEY_FILE: ${EMBEDDING_API_KEY_FILE:-}
+  QDRANT_URL: ${QDRANT_URL:-http://qdrant:6333}
 services:
   postgres:
     image: postgres:17.6-alpine
@@ -21,6 +33,7 @@ services:
       context: .
       dockerfile: deploy/docker/runtime.Dockerfile
     environment:
+      <<: *retrieval-environment
       INTERNAL_API_KEY: ${INTERNAL_API_KEY:?Set INTERNAL_API_KEY in .env}
       MODEL_BASE_URL: ${MODEL_BASE_URL:?Set MODEL_BASE_URL in .env}
       MODEL_API_KEY: ${MODEL_API_KEY:-}
@@ -66,6 +79,8 @@ services:
     environment:
       DATABASE_URL: postgres://uai:${POSTGRES_PASSWORD}@postgres:5432/uai?sslmode=disable
       UAI_API_KEY_SHA256: ${UAI_API_KEY_SHA256:-}
+      UAI_SECRET_KEY: ${UAI_SECRET_KEY:-}
+      UAI_SECRET_KEY_FILE: ${UAI_SECRET_KEY_FILE:-}
       INTERNAL_API_KEY: ${INTERNAL_API_KEY:?Set INTERNAL_API_KEY in .env}
       RUNTIME_URL: http://runtime:8000
       MODEL_NAME: ${MODEL_NAME}
@@ -102,20 +117,14 @@ services:
       dockerfile: deploy/docker/worker.Dockerfile
     profiles: [worker, full]
     environment:
+      <<: *retrieval-environment
       DATABASE_URL: postgres://uai:${POSTGRES_PASSWORD}@postgres:5432/uai?sslmode=disable
       UAI_STORAGE_BACKEND: ${UAI_STORAGE_BACKEND:-filesystem}
       UAI_STORAGE_DIR: /var/lib/uai/blobs
       UAI_WORKER_MAX_ATTEMPTS: ${UAI_WORKER_MAX_ATTEMPTS:-3}
       UAI_WORKER_LEASE_SECONDS: ${UAI_WORKER_LEASE_SECONDS:-300}
       UAI_WORKER_POLL_SECONDS: ${UAI_WORKER_POLL_SECONDS:-2}
-      QDRANT_URL: ${QDRANT_URL:-http://qdrant:6333}
       UAI_OTEL_ENDPOINT: ${UAI_OTEL_ENDPOINT:-}
-      EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-ollama}
-      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-nomic-embed-text}
-      EMBEDDING_VERSION: ${EMBEDDING_VERSION:-nomic-embed-text-v1.5}
-      EMBEDDING_DIMENSION: ${EMBEDDING_DIMENSION:-768}
-      EMBEDDING_BATCH_SIZE: ${EMBEDDING_BATCH_SIZE:-32}
-      EMBEDDING_BASE_URL: ${EMBEDDING_BASE_URL:-http://ollama:11434}
       UAI_EGRESS_ALLOW: ${UAI_EGRESS_ALLOW:-ollama:11434}
     volumes:
       - blob-data:/var/lib/uai/blobs
@@ -145,6 +154,7 @@ services:
       context: .
       dockerfile: deploy/docker/console.Dockerfile
     environment:
+      <<: *embedding-identity
       UAI_GATEWAY_URL: http://gateway:8080
       ORIGIN: ${CONSOLE_ORIGIN:-http://localhost:3000}
       CSRF_TRUSTED_ORIGINS: ${CSRF_TRUSTED_ORIGINS:-}

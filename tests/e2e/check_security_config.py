@@ -102,7 +102,7 @@ for line in compose.splitlines():
               f'compose contains a literal secret for {match.group(1)}')
 for name in ('POSTGRES_PASSWORD', 'INTERNAL_API_KEY', 'UAI_API_KEY_SHA256',
              'RUSTFS_ACCESS_KEY', 'RUSTFS_SECRET_KEY', 'MODEL_API_KEY',
-             'EMBEDDING_API_KEY', 'ISOLATED_PLUGIN_TOKEN'):
+             'EMBEDDING_API_KEY', 'ISOLATED_PLUGIN_TOKEN', 'UAI_SECRET_KEY'):
     match = re.search(rf'^{name}=(.*)$', env_example, re.M)
     check(match is not None, f'{name} missing from .env.example')
     if match:

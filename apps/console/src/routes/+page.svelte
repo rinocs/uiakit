@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { canSetUpDocumentAssistant, documentSetup } from '$lib/document-assistant';
+
   let { data } = $props();
 </script>
 
@@ -22,6 +24,13 @@
 {#if data.error}
   <p class="error" role="alert">{data.error}</p>
 {:else}
+  {#if canSetUpDocumentAssistant(data.principal)}
+    <section class="panel" aria-labelledby="document-assistant-heading">
+      <h2 id="document-assistant-heading">Un assistente per i tuoi documenti</h2>
+      <p class="muted">Carica una fonte, scegli il modello e prova una risposta con citazioni.</p>
+      <a class="button" href={`/knowledge-bases?${documentSetup}`}>Crea un assistente dai tuoi documenti</a>
+    </section>
+  {/if}
   <section class="workspace-overview" aria-labelledby="workspace-heading">
     <div class="section-head"><h2 id="workspace-heading">Il tuo workspace</h2><a href="/settings">Impostazioni</a></div>
     <div class="overview-row"><div><h3>Assistenti</h3><p class="muted">Prompt, risorse e limiti di esecuzione.</p></div><span class="overview-count">{data.assistants.length}</span><a class="button secondary" href="/assistants">Gestisci assistenti</a></div>

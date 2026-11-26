@@ -1,22 +1,21 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
   import { invalidateAll } from '$app/navigation';
+  import { documentSetup } from '$lib/document-assistant';
 
   let { data, form } = $props();
   let latestVersion = $derived(data.versions[0]);
   let isReader = $derived(data.principal.role === 'reader');
+  let ingestionStates = $derived(data.documents.map(({ document, job }) => job?.state ?? document.ingestion_state));
+  let canIndex = $derived(ingestionStates.includes('completed'));
+  let ready = $derived(data.compatibleIndex && data.indexedDocuments);
+  let parsing = $derived(ingestionStates.some((state) => state === 'queued' || state === 'running'));
+  let indexing = $derived(data.versions.some(({ state }) => ['reindexing', 'building'].includes(state)));
 
-  onMount(() => {
-    const active = () =>
-      data.documents.some(
-        ({ document }) =>
-          !['completed', 'failed', 'cancelled'].includes(document.ingestion_state),
-      );
-    if (!active()) return;
-    const timer = setInterval(() => {
-      if (active()) void invalidateAll();
-    }, 2500);
-    return () => clearInterval(timer);
+  $effect(() => {
+    if (parsing || (data.setup && indexing)) {
+      const timer = setInterval(() => void invalidateAll(), 2500);
+      return () => clearInterval(timer);
+    }
   });
 
   function formatBytes(value: number): string {
@@ -38,24 +37,28 @@
 <header class="page-head">
   <div>
     <h1>{data.knowledgeBase.name}</h1>
-    <p class="page-context">Knowledge base · revisione {data.knowledgeBase.revision}</p>
+    <p class="page-context">
+      {data.setup ? 'Passaggio 1 di 3 · Fonti' : `Knowledge base · revisione ${data.knowledgeBase.revision}`}
+    </p>
     <p class="muted">
       {data.knowledgeBase.description || 'Nessuna descrizione.'} · versione attiva
       {data.knowledgeBase.active_version}
     </p>
   </div>
   <div class="head-actions">
-    <a class="button secondary" href={`/knowledge-bases/${data.knowledgeBase.id}/export`}>
-      Esporta JSON
-    </a>
-    <a class="button secondary" href="/knowledge-bases">Torna all'elenco</a>
+    {#if data.setup}
+      <a class="button secondary" href={`/knowledge-bases?${documentSetup}`}>Cambia knowledge base</a>
+    {:else}
+      <a class="button secondary" href={`/knowledge-bases/${data.knowledgeBase.id}/export`}>Esporta JSON</a>
+      <a class="button secondary" href="/knowledge-bases">Torna all'elenco</a>
+    {/if}
   </div>
 </header>
 
 {#if data.uploaded}
   <p class="notice" role="status">Documento caricato. Lo stato di ingestion si aggiorna automaticamente.</p>
 {/if}
-{#if data.reindexed}
+{#if data.reindexed && !data.setup}
   <p class="notice" role="status">Nuova versione di reindicizzazione creata.</p>
 {/if}
 {#if form?.error}
@@ -72,12 +75,12 @@
   <p class="notice">Ruolo reader: knowledge base in sola lettura.</p>
 {/if}
 
-<section class="split">
+<section class:split={!data.setup}>
   <div class="panel">
     <h2>Documenti</h2>
     <div class="section-head">
       <span class="muted">Limite 20 MiB · TXT, Markdown, HTML, PDF, DOCX</span>
-      <a href={`/knowledge-bases/${data.knowledgeBase.id}`}>Aggiorna stato</a>
+      <a href={`/knowledge-bases/${data.knowledgeBase.id}${data.setup ? `?${documentSetup}` : ''}`}>Aggiorna stato</a>
     </div>
 
     {#if data.documents.length === 0}
@@ -87,13 +90,14 @@
         {#each data.documents as entry (entry.document.id)}
           {@const document = entry.document}
           {@const job = entry.job}
+          {@const state = job?.state ?? document.ingestion_state}
           <li>
             <div class="document-head">
               <a href={`/knowledge-bases/${data.knowledgeBase.id}/documents/${document.id}`}>
                 <strong>{document.title || document.filename}</strong>
               </a>
-              <span class:ok={document.ingestion_state === 'completed'} class:bad={document.ingestion_state === 'failed'}>
-                {document.ingestion_state}
+              <span class:ok={state === 'completed'} class:bad={state === 'failed'}>
+                {state}
               </span>
             </div>
             <div class="muted small">
@@ -108,12 +112,12 @@
             <div class="row-actions">
               <a href={`/knowledge-bases/${data.knowledgeBase.id}/documents/${document.id}`}>Apri fonte</a>
               {#if !isReader && job && ['queued', 'running'].includes(job.state)}
-                <form method="POST" action="?/cancelJob">
+                <form method="POST" action={data.setup ? `?/cancelJob&${documentSetup}` : '?/cancelJob'}>
                   <input type="hidden" name="document_id" value={document.id} />
                   <button class="link" type="submit">Annulla job</button>
                 </form>
               {/if}
-              {#if !isReader}
+              {#if !isReader && !data.setup}
                 <details>
                   <summary>Elimina</summary>
                   <form method="POST" action="?/deleteDocument">
@@ -129,9 +133,9 @@
       </ul>
     {/if}
 
-    {#if !isReader}
+    {#if !isReader && (!data.setup || (!data.compatibleIndex && !indexing))}
       <h3>Carica documento</h3>
-      <form method="POST" action="?/upload" enctype="multipart/form-data">
+      <form method="POST" action={data.setup ? `?/upload&${documentSetup}` : '?/upload'} enctype="multipart/form-data">
         <label for="file">File</label>
         <input id="file" name="file" type="file" accept=".txt,.md,.markdown,.html,.htm,.pdf,.docx" required />
         <label for="title">Titolo (opzionale)</label>
@@ -140,8 +144,40 @@
         <p class="hint">Il titolo vuoto usa il nome del file. L'upload non viene ripetuto al refresh.</p>
       </form>
     {/if}
+
+    {#if data.setup}
+      {#if ready}
+        <p class="notice" role="status">Indice attivo. Puoi usare questi documenti nell’assistente.</p>
+        <a class="button" href={`/assistants?knowledge_base=${data.knowledgeBase.id}`}>Configura assistente</a>
+      {:else if indexing}
+        <p class="notice" role="status">Indicizzazione in corso. Lo stato si aggiorna automaticamente.</p>
+      {:else if parsing}
+        <p class="notice" role="status">Estrazione del testo in corso.</p>
+      {:else if data.compatibleIndex}
+        <p class="notice">
+          L’indice attivo non copre i documenti disponibili.
+          <a href={`/knowledge-bases/${data.knowledgeBase.id}`}>Gestisci la knowledge base</a>
+          oppure <a href={`/knowledge-bases?${documentSetup}`}>scegli un’altra base</a>.
+        </p>
+      {:else if canIndex}
+        {#if latestVersion?.state === 'failed'}
+          <p class="error" role="alert">Indicizzazione fallita{latestVersion.error_code ? ` (${latestVersion.error_code})` : ''}. Controlla il worker, Qdrant e il modello di embedding prima di riprovare.</p>
+        {:else if data.incompatibleIndex}
+            <p class="notice">L’indice usa un altro modello di embedding. Indicizza i documenti per usare il modello del deployment.</p>
+        {:else if latestVersion?.ready_at}
+            <p class="notice">L’indice è vuoto. Carica un documento con testo estraibile e riprova.</p>
+        {/if}
+        <form method="POST" action={`?/reindex&${documentSetup}`}>
+          <input type="hidden" name="ifMatch" value={JSON.stringify(String(data.knowledgeBase.revision))} />
+          <input type="hidden" name="chunk_size" value={latestVersion?.config.chunk_size ?? 1000} />
+          <input type="hidden" name="chunk_overlap" value={latestVersion?.config.chunk_overlap ?? 200} />
+          <button type="submit">Indicizza documenti</button>
+        </form>
+      {/if}
+    {/if}
   </div>
 
+  {#if !data.setup}
   <div>
     <div class="panel">
       <h2>Configurazione</h2>
@@ -241,4 +277,5 @@
       </div>
     {/if}
   </div>
+  {/if}
 </section>

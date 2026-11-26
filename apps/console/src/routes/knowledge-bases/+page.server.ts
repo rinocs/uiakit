@@ -1,25 +1,36 @@
-import { fail, redirect } from '@sveltejs/kit';
+import { error, fail, redirect } from '@sveltejs/kit';
 import type { KnowledgeBaseInput } from '@universal-ai-kit/sdk';
+import { canSetUpDocumentAssistant, documentSetup } from '$lib/document-assistant';
 import { clientFor, gatewayMessage } from '$lib/server/gateway';
 
-export const load = async ({ locals }) => {
+export const load = async ({ locals, url }) => {
+  const setup = url.searchParams.get('setup') === 'documents';
+  if (setup && !canSetUpDocumentAssistant(locals.session!.principal)) {
+    error(403, 'Permessi insufficienti per configurare un assistente con documenti.');
+  }
   try {
     return {
       knowledgeBases: await clientFor(locals.session!.apiKey).knowledgeBases.list(),
       principal: locals.session!.principal,
+      setup,
       error: null,
     };
   } catch (error) {
     return {
       knowledgeBases: [],
       principal: locals.session!.principal,
+      setup,
       error: gatewayMessage(error),
     };
   }
 };
 
 export const actions = {
-  create: async ({ request, locals }) => {
+  create: async ({ request, locals, url }) => {
+    const setup = url.searchParams.get('setup') === 'documents';
+    if (setup && !canSetUpDocumentAssistant(locals.session!.principal)) {
+      error(403, 'Permessi insufficienti per configurare un assistente con documenti.');
+    }
     const data = await request.formData();
     const values = {
       name: String(data.get('name') ?? '').trim(),
@@ -48,7 +59,7 @@ export const actions = {
     };
     try {
       const knowledgeBase = await clientFor(locals.session!.apiKey).knowledgeBases.create(input);
-      throw redirect(303, `/knowledge-bases/${knowledgeBase.id}`);
+      throw redirect(303, `/knowledge-bases/${knowledgeBase.id}${setup ? `?${documentSetup}` : ''}`);
     } catch (cause) {
       if (isRedirect(cause)) throw cause;
       return fail(statusOf(cause), { error: gatewayMessage(cause), values });

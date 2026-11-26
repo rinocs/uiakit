@@ -1,4 +1,5 @@
 import { createServer } from 'node:http';
+import { randomUUID } from 'node:crypto';
 
 const port = Number(process.env.MOCK_PORT || 3101);
 const model = {
@@ -55,13 +56,25 @@ const versions = new Map([
     state: 'active',
     config: { chunk_size: 1000, chunk_overlap: 200 },
     created_at: '2026-10-22T00:00:00Z',
-    chunk_count: 0,
+    chunk_count: 1,
+    ready_at: '2026-10-22T00:00:00Z',
+    collection_name: 'previous-index',
+    embedding: { provider: 'ollama', model: 'old-embed', version: 'v1', dimension: 8 },
     attempts: 0,
   }]],
 ]);
-const documents = [];
-const jobs = new Map();
-const chunks = [];
+const legacyDocument = {
+  id: '00000000-0000-4000-8000-0000000000e1', knowledge_base_id: privateKB.id,
+  filename: 'legacy.txt', title: 'Documento precedente', mime_type: 'text/plain', size_bytes: 25,
+  sha256: 'c'.repeat(64), created_at: '2026-10-22T00:00:00Z', ingestion_state: 'completed',
+};
+const documents = [legacyDocument];
+const jobs = new Map([[legacyDocument.id, { state: 'completed', attempts: 1 }]]);
+const chunks = [{
+  chunk_id: 'c'.repeat(64), knowledge_base_id: legacyDocument.knowledge_base_id, document_id: legacyDocument.id,
+  document_hash: legacyDocument.sha256, document_version: 1, page: 1, start: 0, end: 25, text: 'Documento precedente.',
+}];
+const documentConversations = new Map();
 const tools = [
   {
     id: 'example.lookup',
@@ -231,37 +244,27 @@ const credentials = [
     created_at: '2026-10-01T00:00:00Z',
   },
 ];
-let providerConfig = {
-  revision: 1,
+const defaultProvider = {
+  id: 'default',
+  name: '',
+  revision: 0,
+  managed: false,
   provider: 'openai-compatible',
   base_url: 'http://provider.local/v1',
-  api_key_ref: 'MODEL_API_KEY',
+  secret_configured: true,
   max_output_tokens: 1024,
   models: [{ id: 'test-model', capabilities: [], context_window: 8192 }],
 };
+const providerProfiles = new Map();
 
 function providerDefinitions() {
-  return providerConfig.models.map((model) => ({
-    id: model.id,
-    provider: providerConfig.provider,
-    capabilities: ['chat', 'streaming', ...model.capabilities].sort(),
-    max_output_tokens: providerConfig.max_output_tokens,
-    context_window: model.context_window,
-  }));
-}
-
-function providerView() {
-  return {
-    revision: providerConfig.revision,
-    managed: true,
-    applied: true,
-    provider: providerConfig.provider,
-    base_url: providerConfig.base_url,
-    api_key_ref: providerConfig.api_key_ref,
-    api_key_configured: true,
-    max_output_tokens: providerConfig.max_output_tokens,
-    models: providerDefinitions(),
-  };
+  return [model, ...Array.from(providerProfiles.values()).flatMap((profile) => profile.models.map((entry) => ({
+    id: `${profile.id}/${entry.id}`,
+    provider: profile.provider,
+    capabilities: ['chat', 'streaming', ...entry.capabilities].sort(),
+    max_output_tokens: profile.max_output_tokens,
+    context_window: entry.context_window,
+  })))];
 }
 const replayCounts = new Map();
 
@@ -300,6 +303,7 @@ function principal(key) {
         'assistants:read', 'assistants:write', 'models:read',
         'knowledge-bases:read', 'knowledge-bases:write',
         'documents:read', 'documents:write',
+        'conversations:write', 'messages:read', 'messages:write',
         'tools:read', 'plugins:read', 'plugins:write',
         'approvals:read', 'approvals:write',
         'audit:read', 'credentials:read', 'credentials:write',
@@ -382,29 +386,44 @@ const server = createServer(async (request, response) => {
 
   if (request.method === 'GET' && url.pathname === '/v1/me') return send(response, 200, actor);
   if (request.method === 'GET' && url.pathname === '/v1/models') return send(response, 200, providerDefinitions());
-  if (request.method === 'GET' && url.pathname === '/v1/provider') {
-    if (!actor.scopes.includes('providers:read')) return send(response, 403, { code: 'forbidden' });
-    return send(response, 200, providerView());
-  }
-  if (request.method === 'PUT' && url.pathname === '/v1/provider') {
-    if (!actor.scopes.includes('providers:write')) return send(response, 403, { code: 'forbidden' });
-    if (request.headers['if-match'] !== `"${providerConfig.revision}"`) {
-      return send(response, 412, { code: 'version_conflict' });
+  const providerMatch = url.pathname.match(/^\/v1\/providers(?:\/([^/]+)(\/secret|\/models\/discovery)?)?$/);
+  if (providerMatch) {
+    const requiredScope = request.method === 'GET' ? 'providers:read' : 'providers:write';
+    if (!actor.scopes.includes(requiredScope)) return send(response, 403, { error: 'forbidden' });
+    const [, id, subresource] = providerMatch;
+    if (!id && request.method === 'GET') {
+      const profiles = providerProfiles.size ? Array.from(providerProfiles.values()) : [defaultProvider];
+      return send(response, 200, { profiles });
     }
-    const input = await body(request);
-    providerConfig = {
-      revision: providerConfig.revision + 1,
-      provider: input.provider,
-      base_url: input.base_url,
-      api_key_ref: input.api_key_ref ?? '',
-      max_output_tokens: input.max_output_tokens,
-      models: input.models ?? [],
-    };
-    return send(response, 200, providerView());
-  }
-  if (request.method === 'POST' && url.pathname === '/v1/provider/models') {
-    if (!actor.scopes.includes('providers:write')) return send(response, 403, { code: 'forbidden' });
-    return send(response, 200, { models: ['test-model', 'extra-model'] });
+    if (!id && request.method === 'POST') {
+      const input = await body(request);
+      if (providerProfiles.has(input.id) || input.provider !== 'openai-compatible' || !input.models.length) {
+        return send(response, 422, { error: 'invalid_configuration' });
+      }
+      const profile = { ...input, managed: true, secret_configured: false, revision: 1 };
+      providerProfiles.set(profile.id, profile);
+      return send(response, 201, profile);
+    }
+    const profile = providerProfiles.get(id);
+    if (!profile) return send(response, 404, { error: 'not_found' });
+    if (!subresource && request.method === 'GET') return send(response, 200, profile);
+    if (!subresource && request.method === 'PUT') {
+      if (request.headers['if-match'] !== `"${profile.revision}"`) {
+        return send(response, 412, { error: 'version_conflict' });
+      }
+      Object.assign(profile, await body(request), { revision: profile.revision + 1 });
+      return send(response, 200, profile);
+    }
+    if (subresource === '/secret' && request.method === 'PUT') {
+      const input = await body(request);
+      if (!input.value && !input.ref) return send(response, 422, { error: 'secret_value_invalid' });
+      profile.secret_configured = true;
+      profile.revision += 1;
+      return send(response, 200, { secret_configured: true, secret_source: input.source });
+    }
+    if (subresource === '/models/discovery' && request.method === 'POST') {
+      return send(response, 200, { models: ['new-model', 'extra-model'] });
+    }
   }
   if (request.method === 'GET' && url.pathname === '/v1/assistants') return send(response, 200, [assistant]);
 
@@ -470,21 +489,42 @@ const server = createServer(async (request, response) => {
     const kb = visibleKB(actor, kbMatch[1]);
     if (!kb) return send(response, 404, { error: 'not_found' });
     if (kbMatch[2] === '/export' && request.method === 'GET') return send(response, 200, exportFor(kb));
-    if (kbMatch[2] === '/versions' && request.method === 'GET') return send(response, 200, versions.get(kb.id));
+    if (kbMatch[2] === '/versions' && request.method === 'GET') {
+      const list = versions.get(kb.id);
+      const next = list[0];
+      if (next.state === 'reindexing') {
+        next.state = 'building';
+      } else if (next.state === 'building') {
+        list.find((version) => version.state === 'active').state = 'superseded';
+        next.state = 'active';
+        next.ready_at = '2026-10-22T00:00:01Z';
+        next.chunk_count = chunks.filter((chunk) => chunk.knowledge_base_id === kb.id).length;
+        kb.active_version = next.version;
+      }
+      return send(response, 200, list);
+    }
     if (kbMatch[2] === '/versions' && request.method === 'POST') {
       if (actor.role === 'reader') return send(response, 403, { error: 'forbidden' });
       const input = await body(request);
+      if (input.embedding?.model !== 'test-embed' || input.embedding?.version !== 'test-v1'
+        || input.embedding?.provider !== 'ollama' || input.embedding?.dimension !== 8) {
+        return send(response, 422, { error: 'invalid_embedding' });
+      }
+      if (request.headers['if-match'] !== `"${kb.revision}"`) {
+        return send(response, 412, { error: 'version_conflict' });
+      }
       const list = versions.get(kb.id);
       const next = {
         version: list.length + 1,
-        state: 'active',
+        state: 'reindexing',
         config: input.config ?? { chunk_size: 1000, chunk_overlap: 200 },
+        embedding: input.embedding,
+        collection_name: `index-${kb.id}`,
         created_at: '2026-10-22T00:00:00Z',
         chunk_count: 0,
         attempts: 0,
       };
       list.unshift(next);
-      kb.active_version = next.version;
       kb.revision += 1;
       return send(response, 201, next);
     }
@@ -508,7 +548,9 @@ const server = createServer(async (request, response) => {
 
   if (request.method === 'POST' && url.pathname === '/v1/conversations') {
     const input = await body(request);
-    const id = '00000000-0000-4000-8000-0000000000c9';
+    const documentAssistant = input.assistant_id === assistant.id && assistant.directives.includes('builtin.rag');
+    const id = documentAssistant ? randomUUID() : '00000000-0000-4000-8000-0000000000c9';
+    if (documentAssistant) documentConversations.set(id, assistant.knowledge_base_ids);
     liveMessages.set(id, []);
     return send(response, 201, { id, assistant_id: input.assistant_id });
   }
@@ -525,6 +567,17 @@ const server = createServer(async (request, response) => {
     sseHeaders(response, runId);
     const userMessages = liveMessages.get(conversationId) ?? [];
     liveMessages.set(conversationId, [...userMessages, { role: 'user', content: input.content }]);
+
+    if (documentConversations.has(conversationId)) {
+      const source = chunks.find((chunk) => documentConversations.get(conversationId).includes(chunk.knowledge_base_id));
+      writeSSE(response, 'document-1', 'agent.started', {});
+      writeSSE(response, 'document-2', 'response.completed', {
+        text: source ? `${source.text} [C1]` : 'Nessuna fonte trovata.',
+        citations: source ? [{ ...source, citation_id: 'C1' }] : [],
+      });
+      response.end();
+      return;
+    }
 
     if (conversationId.endsWith('c5')) {
       writeSSE(response, 'dup-1', 'agent.started', {});

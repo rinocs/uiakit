@@ -44,7 +44,7 @@ REQUIREMENTS = [
 ]
 SECRET_PATTERNS = [
     re.compile(r'(?im)^[ \t]*(UAI_API_KEY_SHA256|INTERNAL_API_KEY|POSTGRES_PASSWORD|'
-               r'MODEL_API_KEY|RUSTFS_SECRET_KEY|ISOLATED_PLUGIN_TOKEN)[ \t]*=[ \t]*'
+               r'MODEL_API_KEY|RUSTFS_SECRET_KEY|ISOLATED_PLUGIN_TOKEN|UAI_SECRET_KEY)[ \t]*=[ \t]*'
                r'(?![\$\{<])[^\s]+'),
     re.compile(r'-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----'),
     re.compile(r'(?im)^[ \t]*authorization:[ \t]*bearer[ \t]+[A-Za-z0-9._-]{20,}[ \t]*$'),

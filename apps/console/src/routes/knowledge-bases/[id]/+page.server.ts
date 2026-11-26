@@ -3,6 +3,8 @@ import type {
   KnowledgeBasePatch,
   KnowledgeBaseVersionInput,
 } from '@universal-ai-kit/sdk';
+import { canSetUpDocumentAssistant, documentSetup } from '$lib/document-assistant';
+import { deploymentEmbedding, documentIndex, embeddingMatches, hasIndexedDocuments } from '$lib/server/document-index';
 import { clientFor, gatewayMessage } from '$lib/server/gateway';
 
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
@@ -16,6 +18,10 @@ const ALLOWED_MIME = new Set([
 ]);
 
 export const load = async ({ params, locals, url }) => {
+  const setup = url.searchParams.get('setup') === 'documents';
+  if (setup && !canSetUpDocumentAssistant(locals.session!.principal)) {
+    error(403, 'Permessi insufficienti per configurare un assistente con documenti.');
+  }
   const client = clientFor(locals.session!.apiKey);
   try {
     const [kb, versions, documents, assistants] = await Promise.all([
@@ -27,12 +33,18 @@ export const load = async ({ params, locals, url }) => {
     const jobs = await Promise.all(
       documents.map((document) => client.documents.job(document.id).catch(() => null)),
     );
+    const activeIndex = setup ? documentIndex(versions) : null;
+    const compatibleIndex = embeddingMatches(activeIndex?.embedding, deploymentEmbedding());
     return {
       knowledgeBase: kb,
       versions,
       documents: documents.map((document, index) => ({ document, job: jobs[index] })),
       assistants,
       principal: locals.session!.principal,
+      setup,
+      compatibleIndex,
+      indexedDocuments: hasIndexedDocuments(activeIndex, documents),
+      incompatibleIndex: Boolean(activeIndex && !compatibleIndex),
       uploaded: url.searchParams.get('uploaded'),
       reindexed: url.searchParams.get('reindexed') === '1',
     };
@@ -60,7 +72,11 @@ export const actions = {
     }
   },
 
-  reindex: async ({ request, params, locals }) => {
+  reindex: async ({ request, params, locals, url }) => {
+    const setup = url.searchParams.get('setup') === 'documents';
+    if (setup && !canSetUpDocumentAssistant(locals.session!.principal)) {
+      error(403, 'Permessi insufficienti per configurare un assistente con documenti.');
+    }
     const data = await request.formData();
     const ifMatch = String(data.get('ifMatch') ?? '');
     const chunkSize = Number(data.get('chunk_size'));
@@ -78,9 +94,25 @@ export const actions = {
     const input: KnowledgeBaseVersionInput = {
       config: { chunk_size: chunkSize, chunk_overlap: chunkOverlap },
     };
+    const client = clientFor(locals.session!.apiKey);
     try {
-      await clientFor(locals.session!.apiKey).knowledgeBases.createVersion(params.id, input, { ifMatch });
-      throw redirect(303, `/knowledge-bases/${params.id}?reindexed=1`);
+      if (setup) {
+        const [versions, documents] = await Promise.all([
+          client.knowledgeBases.versions(params.id),
+          client.documents.list(params.id),
+        ]);
+        const embedding = deploymentEmbedding();
+        if (!embedding) return fail(503, { error: 'Verifica la configurazione EMBEDDING_* del deployment.' });
+        if (embeddingMatches(documentIndex(versions)?.embedding, embedding)) {
+          redirect(303, `/knowledge-bases/${params.id}?${documentSetup}`);
+        }
+        if (!documents.some((document) => document.ingestion_state === 'completed')) {
+          return fail(409, { error: 'Attendi che almeno un documento sia elaborato.' });
+        }
+        input.embedding = embedding;
+      }
+      await client.knowledgeBases.createVersion(params.id, input, { ifMatch });
+      redirect(303, `/knowledge-bases/${params.id}?reindexed=1${setup ? `&${documentSetup}` : ''}`);
     } catch (cause) {
       if (isRedirect(cause)) throw cause;
       return fail(statusOf(cause), { error: gatewayMessage(cause) });
@@ -103,7 +135,11 @@ export const actions = {
     }
   },
 
-  upload: async ({ request, params, locals }) => {
+  upload: async ({ request, params, locals, url }) => {
+    const setup = url.searchParams.get('setup') === 'documents';
+    if (setup && !canSetUpDocumentAssistant(locals.session!.principal)) {
+      error(403, 'Permessi insufficienti per configurare un assistente con documenti.');
+    }
     const data = await request.formData();
     const file = data.get('file');
     const title = String(data.get('title') ?? '').trim();
@@ -128,7 +164,7 @@ export const actions = {
         file,
         filename,
       });
-      throw redirect(303, `/knowledge-bases/${params.id}?uploaded=${document.id}`);
+      throw redirect(303, `/knowledge-bases/${params.id}?uploaded=${document.id}${setup ? `&${documentSetup}` : ''}`);
     } catch (cause) {
       if (isRedirect(cause)) throw cause;
       return fail(statusOf(cause), { uploadError: gatewayMessage(cause) });
@@ -166,12 +202,13 @@ export const actions = {
     }
   },
 
-  cancelJob: async ({ request, params, locals }) => {
+  cancelJob: async ({ request, params, locals, url }) => {
     const data = await request.formData();
     const documentId = String(data.get('document_id') ?? '');
     try {
       await clientFor(locals.session!.apiKey).documents.cancelJob(documentId);
-      throw redirect(303, `/knowledge-bases/${params.id}`);
+      const setup = url.searchParams.get('setup') === 'documents';
+      redirect(303, `/knowledge-bases/${params.id}${setup ? `?${documentSetup}` : ''}`);
     } catch (cause) {
       if (isRedirect(cause)) throw cause;
       return fail(statusOf(cause), { error: gatewayMessage(cause) });
