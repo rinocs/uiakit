@@ -4,6 +4,12 @@
 
 ## Run the repository example
 
+For a complete app with its own Italian study tutor, follow
+`examples/fastapi/README.md` in the repository. It includes a one-time
+`python -m examples.fastapi.setup_agent` command that creates a dedicated
+assistant using your selected `UAI_MODEL`. The page below uses that assistant,
+or any existing assistant UUID configured by the host.
+
 Use Python 3.12+ and Node 20+. From the repository root:
 
 ```sh

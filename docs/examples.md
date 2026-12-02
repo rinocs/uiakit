@@ -1,6 +1,8 @@
 # Examples
 
 Copy-paste examples for the public API, RAG, tools, widgets, SDKs and operations.
+For a runnable web app with a dedicated agent, see the
+[FastAPI study tutor](fastapi.md).
 All examples assume a local installation and that you export:
 
 ```bash

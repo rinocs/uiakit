@@ -1,17 +1,39 @@
 <!doctype html>
-<html lang="en">
+<html lang="it">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Universal AI Kit · FastAPI widget</title>
+  <meta name="color-scheme" content="light">
+  <title>Tutor di studio · Universal AI Kit</title>
+  <link rel="stylesheet" href="/static/style.css">
   <script type="importmap">
     {"imports":{"@universal-ai-kit/sdk":"/assets/sdk/index.js"}}
   </script>
   <script type="module" src="/static/bootstrap.js"></script>
 </head>
 <body>
-  <h1>Assistant</h1>
-  <p id="status" role="status">Connecting…</p>
-  <uai-chat id="chat"></uai-chat>
+  <main>
+    <section class="intro" aria-labelledby="title">
+      <h1 id="title">Facciamo chiarezza.</h1>
+      <p class="lead">Un argomento alla volta, con il tuo tutor di studio.</p>
+      <p>Racconta cosa stai studiando e da dove vuoi partire. Il tutor ti aiuta con spiegazioni, esempi ed esercizi su misura.</p>
+      <h2>Da dove iniziamo?</h2>
+      <ul class="examples">
+        <li>«Spiegami le frazioni come se avessi 12 anni.»</li>
+        <li>«Fammi una domanda sulla Rivoluzione francese.»</li>
+        <li>«Aiutami a capire questo codice Python.»</li>
+      </ul>
+      <p class="note">Il tutor può commettere errori: verifica le informazioni importanti. La memoria vale per questa conversazione; ricaricando la pagina ne inizi una nuova.</p>
+    </section>
+    <section class="conversation" aria-label="Conversazione con il tutor">
+      <div class="connection">
+        <p id="status" role="status">Connessione al tutor…</p>
+        <button id="retry" type="button" hidden>Riprova</button>
+      </div>
+      <uai-chat id="chat" title="Il tuo tutor" placeholder="Cosa vuoi capire oggi?" theme="light" hidden></uai-chat>
+      <noscript>Attiva JavaScript per parlare con il tutor.</noscript>
+    </section>
+    <footer>App di esempio con Universal AI Kit · FastAPI e widget condiviso</footer>
+  </main>
 </body>
 </html>
