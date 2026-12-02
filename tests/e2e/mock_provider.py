@@ -1,8 +1,11 @@
 """Offline OpenAI-compatible fixture; never enabled by default deployment."""
 import hashlib
 import json
+import os
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+LABEL = os.environ.get('MOCK_PROVIDER_LABEL', 'mock')
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -12,6 +15,15 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
     def do_GET(self):
+        if self.path == '/health':
+            data = json.dumps({'status': 'ok', 'label': LABEL}).encode()
+            self.send_response(200)
+            self.send_header('Content-Type', 'application/json')
+            self.send_header('Content-Length', str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            self.wfile.flush()
+            return
         if self.path == '/v1/models':
             data = json.dumps({'data': [{'id': 'test'}, {'id': 'test2'}]}).encode()
             self.send_response(200)
@@ -78,7 +90,7 @@ class Handler(BaseHTTPRequestHandler):
                 {'choices': [], 'usage': {'prompt_tokens': 5, 'completion_tokens': 4, 'total_tokens': 9}},
             ]
         else:
-            text = ' \n ' if content == '__e2e_whitespace__' else 'Risposta mock: ' + content
+            text = ' \n ' if content == '__e2e_whitespace__' else f'Risposta {LABEL}: ' + content
             chunks = [
                 {'choices': [{'delta': {'content': text}}]},
                 {'choices': [{'delta': {}, 'finish_reason': 'stop'}]},

@@ -29,7 +29,7 @@ func (s *PostgresStore) Models(ctx context.Context) ([]ModelDefinition, error) {
 	return out, rows.Err()
 }
 func (s *PostgresStore) SyncModels(ctx context.Context, models []ModelDefinition) error {
-	if len(models) == 0 || len(models) > 50 {
+	if len(models) == 0 || len(models) > maxProviderCatalogModels {
 		return ErrInvalidConfig
 	}
 	seen := map[string]bool{}

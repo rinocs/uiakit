@@ -1,23 +1,25 @@
 # Versioned assistants and model catalog
 ## Source of configurations
 
-The runtime exposes the active provider and model definitions via the protected
+The runtime exposes provider profiles and model definitions via the protected
 `/internal/v1/models` with the service bearer. At startup the gateway imports the
 catalog into PostgreSQL before opening the public door; provider changes made from
 the admin API are validated, persisted and applied to the runtime without restarting
-in-flight runs.
+in-flight runs, which keep their immutable provider snapshot.
 
 `GET /v1/models` requires `models:read` and returns only id, provider, capabilities,
-max_output_tokens and context_window. Secret values and secret references are never
-public. The provider base URL is visible only to `providers:read` administrators.
+max_output_tokens and context_window. Profiles are exposed as `profile/model`;
+the `default` profile also supplies bare legacy IDs. Secret values and secret
+references are never public. The provider base URL is visible only to
+`providers:read` administrators.
 
-An administrator can configure one active provider kind, its base URL, a secret
-reference and max output tokens, plus the catalog of model identifiers used by
-assistants. `POST /v1/provider/models` asks the runtime to list the models exposed by
-the provider; it does not change the catalog. Secrets remain deployment references
-(`MODEL_API_KEY` or `PROVIDER_API_KEY_*`, with the corresponding `_FILE` variant);
-they are never stored by the gateway or returned in responses. The existing runtime
-egress policy still applies. Removing a model still used by an assistant is rejected.
+An administrator can configure multiple provider profiles. Each profile has an id,
+kind, base URL, max output tokens and model catalog, plus either an environment
+secret reference (`MODEL_API_KEY` or `PROVIDER_API_KEY_*`, with the `_FILE`
+variant) or a secret stored encrypted by the gateway. Existing single-provider
+installations are backfilled into the `default` profile by migration 017. Secrets
+are never returned in responses. The runtime egress policy still applies.
+Removing a profile or model still used by an assistant is rejected.
 
 Environment variables `MODEL_NAME`, `MODEL_BASE_URL` and `MODEL_API_KEY` remain the
 bootstrap and fallback when no provider configuration has been saved. Capabilities are
@@ -25,20 +27,24 @@ properties of the configured adapter, not a certification of the remote model: i
 refuses streaming/tool, the error is normalized. Unknown context window is null, not a
 made up capability. `configs/models/example.json` is format documentation, not an
 uploaded file; changing an example file does not change the active provider.
+Multiple profiles are validated and replaced atomically; an invalid update leaves
+the previous working plane active. See
+[evolution/architecture.md](evolution/architecture.md).
 
 ## Provider API
 
-- `GET /v1/provider` (`providers:read`): active provider kind, base URL, secret
-  reference, whether the reference resolves, max output tokens and the model
-  catalog. Returns ETag `"N"` (or `"0"` while the configuration is still
-  deployment-provided).
-- `PUT /v1/provider` (`providers:write`, `If-Match`): validates the desired
-  configuration through the runtime, persists a new revision, applies it and
-  resynchronizes the catalog. Removed models still used by an assistant are
-  rejected with `409 model_in_use`.
-- `POST /v1/provider/models` (`providers:write`): asks the runtime to query the
-  provider and returns the exposed model identifiers. It never changes the
-  active catalog.
+- `GET /v1/providers` (`providers:read`): profile list with applied/pending state
+  and the model catalog, without credential material.
+- `POST /v1/providers` (`providers:write`): create a profile; the desired plane
+  is applied atomically or the previous plane remains active.
+- `PUT /v1/providers/{id}` (`providers:write`, `If-Match`): update a profile;
+  a stale revision is rejected with `412`.
+- `DELETE /v1/providers/{id}` (`providers:write`, `If-Match`): delete only when
+  no assistant uses its models.
+- `PUT /v1/providers/{id}/secret` (`providers:write`): store an encrypted secret
+  or set an environment reference.
+- Legacy `GET/PUT /v1/provider` and `POST /v1/provider/models` remain available
+  for single-provider clients; the legacy view uses the `default` profile.
 
 ## Assistant API
 

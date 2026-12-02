@@ -19,6 +19,8 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[2]
+MIGRATIONS = sorted((ROOT / 'apps/gateway/migrations').glob('*.sql'))
+LATEST_SCHEMA = max(int(path.name[:3]) for path in MIGRATIONS)
 COMPOSE = []
 
 
@@ -44,9 +46,11 @@ def psql(sql, capture=True):
                    '-v', 'ON_ERROR_STOP=1', '-tAc', sql, capture=capture).stdout.strip()
 
 
-def apply_migrations_through(version):
+def apply_migrations_through(version, after=0):
     for path in sorted((ROOT / 'apps/gateway/migrations').glob('*.sql')):
         number = int(path.name[:3])
+        if number <= after:
+            continue
         if number > version:
             break
         compose('exec', '-T', 'postgres', 'psql', '-U', 'uai', '-d', 'uai',
@@ -152,11 +156,15 @@ def main():
         apply_migrations_through(14)
         assert psql("SELECT max(version) FROM schema_migrations") == '14'
         report['old_schema'] = 14
+        # Exercise the 16 -> 17 step in isolation while retaining the 14 -> 17 path.
+        apply_migrations_through(16, after=14)
+        assert psql("SELECT max(version) FROM schema_migrations") == '16'
+        report['pre_provider_schema'] = 16
         compose('up', '-d', '--wait', '--wait-timeout', '180',
                 'mock-provider', 'runtime', 'gateway', capture=True)
         wait_health()
-        assert psql("SELECT max(version) FROM schema_migrations") == '16'
-        report['new_schema'] = 16
+        assert psql("SELECT max(version) FROM schema_migrations") == str(LATEST_SCHEMA)
+        report['new_schema'] = LATEST_SCHEMA
 
         assistant = checked('/v1/assistants', method='POST',
                             body={'name': 'Upgrade assistant', 'model': 'test',
@@ -204,12 +212,13 @@ def main():
         report['graceful_shutdown'] = True
 
         compose('stop', 'gateway', capture=True)
-        psql("INSERT INTO schema_migrations(version) VALUES (17)")
+        future = LATEST_SCHEMA + 1
+        psql(f"INSERT INTO schema_migrations(version) VALUES ({future})")
         result = compose('run', '--rm', '--no-deps', 'gateway',
                          capture=True, check=False)
         assert result.returncode != 0, 'newer database schema was accepted'
         report['newer_schema_refused'] = True
-        psql("DELETE FROM schema_migrations WHERE version=17")
+        psql(f"DELETE FROM schema_migrations WHERE version={future}")
         compose('up', '-d', '--wait', '--wait-timeout', '90', 'gateway', capture=True)
         wait_health()
         _, replay = sse(path, 'Ciao upgrade', 'upgrade-seed')
@@ -221,7 +230,7 @@ def main():
         if args.output:
             Path(args.output).write_text(payload + '\n')
         print(payload)
-        print('Upgrade 14->15, graceful shutdown, newer-schema refusal and data recovery: passed',
+        print(f'Upgrade 14->{LATEST_SCHEMA}, graceful shutdown, newer-schema refusal and data recovery: passed',
               file=sys.stderr)
     finally:
         cleanup()

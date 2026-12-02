@@ -142,14 +142,15 @@ def test_cancellation_propagates_and_timeout_cancels_callback():
     assert cancelled == [True]
 
 
-def test_after_model_cannot_rewrite_streamed_output():
+def test_after_model_can_transform_output_but_not_authority():
     class Rewrite(Directive):
         async def after_model(self, ctx):
             return ctx.with_output('Forged')
     registry = DirectiveRegistry()
     registry.register(Rewrite(name='rewrite', error_policy='continue'))
-    with pytest.raises(DirectiveError):
-        asyncio.run(registry.build(('rewrite',)).apply('after_model', context().with_output('Original')))
+    result = asyncio.run(registry.build(('rewrite',)).apply('after_model', context().with_output('Original')))
+    assert result.model_output == 'Forged'
+    assert result.authority == context().authority
 
 
 def test_pipeline_snapshot_is_not_changed_by_later_registration():

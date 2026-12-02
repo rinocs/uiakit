@@ -122,6 +122,20 @@ nav:
       - Capacity and recovery: capacity.md
       - Releases and packaging: releases.md
       - Dependencies: dependencies.md
+  - Evolution:
+      - Overview: evolution/README.md
+      - Baseline assessment: evolution/baseline-assessment.md
+      - Architecture: evolution/architecture.md
+      - Roadmap: evolution/roadmap.md
+      - Implementation status: evolution/implementation-status.md
+      - Declarative configuration: evolution/declarative-config.md
+      - Evaluation library: evolution/evaluation.md
+      - Licensing assessment: evolution/licensing-assessment.md
+      - Final report: evolution/final-report.md
+      - Acceptance matrix: evolution/acceptance-matrix.md
+      - Risk register: evolution/risk-register.md
+      - Compatibility policy: evolution/compatibility-policy.md
+      - Testing strategy: evolution/testing-strategy.md
   - Project:
       - Licensing: licensing.md
       - GitHub readiness and competitors: open-source-readiness.md
@@ -147,6 +161,7 @@ nav:
           - 0011 SDKs, widget and console: adr/0011-sdks-widget-and-console.md
           - 0012 Deployment, upgrades and recovery: adr/0012-deployment-upgrades-and-recovery.md
           - 0013 Assistant version snapshots: adr/0013-assistant-version-snapshots.md
+          - 0014 Output publication modes: adr/0014-output-publication-modes.md
       - Implementation plans:
           - GPL GitHub release and capabilities: superpowers/plans/2026-10-29-github-release-and-capabilities.md
           - Functional core: superpowers/plans/2026-10-22-functional-core.md

@@ -162,3 +162,18 @@ def test_tool_executor_failure_fails_closed():
     events = collect(agent(provider, tools), context())
     assert events[-1].event_type == 'agent.failed'
     assert events[-1].payload.code == 'tool_failed'
+
+
+def test_intermediate_agent_text_is_never_public_output():
+    calls = []
+    provider = MockProvider([
+        [ModelChunk(text='private reasoning',
+                    tool_calls=(ToolCallDelta(index=0, id='call-1', name='test.count',
+                                              arguments='{"text":"abc"}'),))],
+        [ModelChunk(text='done')],
+    ])
+    events = collect(agent(provider, registry(calls)), context())
+    assert events[-1].payload.text == 'done'
+    deltas = [item.payload.text for item in events if item.event_type == 'response.delta']
+    assert deltas == ['done']
+    assert 'private reasoning' not in str([event.payload for event in events])

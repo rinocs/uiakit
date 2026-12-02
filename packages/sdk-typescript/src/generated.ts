@@ -50,6 +50,7 @@ export interface Assistant {
   structured_output?: {
     [key: string]: unknown;
   } | null;
+  output_mode?: "direct" | "windowed" | "strict";
 }
 
 export interface AssistantInput {

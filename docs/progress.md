@@ -1,5 +1,8 @@
 # Implementation log
 
+> Historical log. Current evolution status and executed P0 evidence are in
+> [evolution/implementation-status.md](evolution/implementation-status.md).
+
 Active plan: [Milestone 6](superpowers/plans/2026-10-22-milestone-6-production-hardening.md).
 Authoritative backlog: [TASKS.md](TASKS.md). M1–M5 are completed and verified.
 

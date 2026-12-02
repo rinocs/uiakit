@@ -24,8 +24,10 @@ def request(path,body=None,method=None,extra=None):
 status,_,raw=request('/v1/models')
 assert status==200
 models=json.loads(raw)
-assert models[0]['id']=='test' and {'chat','streaming'} <= set(models[0]['capabilities'])
-assert not {'api_key','base_url','secret_ref'} & models[0].keys()
+by_id={model['id']:model for model in models}
+assert 'test' in by_id and {'chat','streaming'} <= set(by_id['test']['capabilities'])
+assert 'default/test' in by_id and 'secondary/test' in by_id
+assert not {'api_key','base_url','secret_ref'} & by_id['test'].keys()
 status,headers,raw=request('/v1/assistants',{'name':'Versioned','model':'test','system_prompt':'Original'})
 assert status==201 and headers['ETag']=='"1"'
 assistant=json.loads(raw)['id']

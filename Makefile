@@ -11,6 +11,7 @@ test-release:
 
 test-contracts:
 	python3 tests/contracts/check_contracts.py
+	python3 tests/contracts/check_migrations.py
 
 test-security:
 	python3 tests/e2e/check_security_config.py

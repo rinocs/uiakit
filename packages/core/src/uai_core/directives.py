@@ -127,8 +127,10 @@ class DirectivePipeline:
                     raise ValueError('invalid_context')
                 # Reconstruct from plain data: model_copy deliberately bypasses Pydantic validation.
                 validated = ExecutionContext.model_validate({**result.model_dump(warnings=False), 'working_memory': memory})
-                if (validated.model_dump(exclude={'model_input'}) != protected
-                        or context.model_dump(exclude={'model_input'}) != protected
+                if (validated.model_dump(exclude={'model_input', 'model_output'})
+                        != {key: value for key, value in protected.items() if key != 'model_output'}
+                        or context.model_dump(exclude={'model_input', 'model_output'})
+                        != {key: value for key, value in protected.items() if key != 'model_output'}
                         or validated.model_input.model != model
                         or validated.model_input.system_prompt != prompt
                         or (phase == 'after_model' and validated.model_input.messages != messages)

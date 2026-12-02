@@ -670,7 +670,7 @@
             }
           }
         ],
-        "description": "Events: agent.started \u2192 response.delta* \u2192 response.completed | agent.failed. A stream ending without a terminal event is incomplete. Retry the same content with the same key to retrieve persisted outcome; 409 means pending or conflicting request. No Last-Event-ID resume; replay returns the entire run."
+        "description": "Events: agent.started → response.delta* → response.completed | agent.failed. A stream ending without a terminal event is incomplete. Retry the same content with the same key to retrieve persisted outcome; 409 means pending or conflicting request. No Last-Event-ID resume; replay returns the entire run."
       }
     },
     "/v1/credentials": {
@@ -4860,6 +4860,17 @@
             ],
             "default": null,
             "title": "Structured Output"
+          },
+          "output_mode": {
+            "default": "direct",
+            "enum": [
+              "direct",
+              "windowed",
+              "strict"
+            ],
+            "title": "Output Mode",
+            "type": "string",
+            "description": "Deployment policy may raise this mode; structured output always validates in strict mode."
           }
         },
         "required": [

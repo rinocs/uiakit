@@ -1,5 +1,9 @@
 # Acceptance report — Universal AI Kit 0.1.0
 
+> Historical record (2026-10-26). For current P0 evolution status, evidence and
+> known gaps, see [evolution/implementation-status.md](evolution/implementation-status.md)
+> and [evolution/acceptance-matrix.md](evolution/acceptance-matrix.md).
+
 Date: 2026-10-26. Local release candidate, not published. Environment: Docker
 Engine 29.8.2, Docker Compose v5.6.0, Python 3.13.16, Go 1.27.1, Node 24, PHP
 8.3, PostgreSQL 17.6, Qdrant 1.15.0. E2E provider/embedding: local fixtures

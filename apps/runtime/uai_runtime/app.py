@@ -11,6 +11,7 @@ import httpx
 from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.responses import Response, StreamingResponse
 from .telemetry import TelemetryMiddleware
+from uai_core.output import OutputMode
 from uai_core.telemetry import get_telemetry
 from starlette.background import BackgroundTask
 from pydantic import JsonValue
@@ -46,8 +47,8 @@ from .provider import ModelProvider, OpenAIProvider
 from .provider_control import (ActiveProvider, ModelDiscovery, ProviderConfig,
                                ProviderConfigError, ProviderDiscoveryConfig,
                                ProviderModelInput, ProviderRegistry, ProviderState,
-                               ProviderValidation, control_loop, discover_models,
-                               make_active, state_of)
+                               ProviderValidation, build_active, control_loop,
+                               discover_models, make_active, parse_plane, state_of)
 
 
 def create_app(api_key: str, provider: ModelProvider, *, max_output_chars: int = 64000,
@@ -63,7 +64,8 @@ def create_app(api_key: str, provider: ModelProvider, *, max_output_chars: int =
                provider_config: ProviderConfig | None = None,
                egress: EgressPolicy | None = None,
                control_plane_url: str | None = None,
-               discovery_transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
+               discovery_transport: httpx.AsyncBaseTransport | None = None,
+               output_mode: OutputMode = OutputMode.DIRECT) -> FastAPI:
     if len(api_key) < 8:
         raise ValueError('Internal API key must contain at least 8 characters')
     expected = hashlib.sha256(f'Bearer {api_key}'.encode()).digest()
@@ -159,13 +161,17 @@ def create_app(api_key: str, provider: ModelProvider, *, max_output_chars: int =
 
     @app.post('/internal/v1/provider/apply', response_model=ProviderState)
     async def apply_provider(
-            body: ProviderConfig,
+            body: dict,
             authorization: Annotated[str, Header()] = '') -> ProviderState:
         require_internal(authorization)
         try:
-            active = make_active(body, app.state.egress)
-        except ProviderConfigError as error:
-            raise HTTPException(422, detail=error.code) from None
+            if 'profiles' in body:
+                active = build_active(parse_plane(body), app.state.egress)
+            else:
+                active = make_active(ProviderConfig.model_validate(body), app.state.egress)
+        except (ProviderConfigError, ValueError) as error:
+            detail = error.code if isinstance(error, ProviderConfigError) else str(error)
+            raise HTTPException(422, detail=detail) from None
         current = app.state.providers.replace(active)
         return state_of(current)
 
@@ -250,10 +256,10 @@ def create_app(api_key: str, provider: ModelProvider, *, max_output_chars: int =
     async def run(body: RunRequest, authorization: Annotated[str, Header()] = ''):
         require_internal(authorization)
         active = app.state.providers.snapshot()
-        provider = active.provider
-        definition = active.definitions.get(body.model)
-        if definition is None:
+        route = active.resolve(body.model)
+        if route is None:
             raise HTTPException(422, detail='model_unavailable')
+        provider, definition = route.provider, route.definition
         if body.model_snapshot is not None and body.model_snapshot != definition:
             raise HTTPException(409, detail='model_configuration_changed')
         if body.assistant is not None and (body.model != body.assistant.model
@@ -286,10 +292,12 @@ def create_app(api_key: str, provider: ModelProvider, *, max_output_chars: int =
                     directive_registry=snapshot.directives, hook_registry=snapshot.hooks,
                     tool_executor=app.state.tool_executor,
                     tool_catalog=lambda catalog=snapshot.tools: catalog.catalog(),
-                    execution_journal=execution_journal, audit_log=audit_log)
+                    execution_journal=execution_journal, audit_log=audit_log,
+                    output_mode=output_mode)
             else:
                 agent = BasicAgent(provider, model_definition=definition,
-                    directive_registry=snapshot.directives, hook_registry=snapshot.hooks)
+                    directive_registry=snapshot.directives, hook_registry=snapshot.hooks,
+                    output_mode=output_mode)
             runtime = AgentRuntime(agent)
             events = runtime.run(run_id=body.run_id, correlation_id=body.correlation_id,
                                  authority=body.authority, limits=effective_limits,
@@ -467,7 +475,9 @@ def from_env(*, directive_registry: DirectiveRegistry | None = None,
     )
     execution_journal = (GatewayExecutionJournal(gateway_url, internal_key)
                          if gateway_url else None)
+    output_mode = OutputMode(os.environ.get('UAI_OUTPUT_MODE', 'direct'))
     return create_app(internal_key, provider,
+                      output_mode=output_mode,
                       allowed_model=model, model_definition=model_definition,
                       provider_config=provider_config, egress=egress,
                       control_plane_url=gateway_url or None,

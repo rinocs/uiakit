@@ -21,6 +21,7 @@ The constraints prescribed by the [specification](../project-spec.md) remain man
 | [0011](0011-sdks-widget-and-console.md) | SDK, widgets and administrative console | Proposed | M5-01…M5-10 |
 | [0012](0012-deployment-upgrades-and-recovery.md) | Deployment, observability and recovery | Partially adopted (M1-05/M1-06); future upgrades/recoveries | M1-05, M1-06, M6-02…M6-09 |
 | [0013](0013-assistant-version-snapshots.md) | Assistant and snapshot versions | Adopted in the code; SQL/restart verified | M2-03, M4-01, M6-08 |
+| [0014](0014-output-publication-modes.md) | Direct, windowed and strict output publication | Adopted; runtime and E2E verified | P0-03 |
 
 Each ADR contains context, alternatives, proposed decision, consequences/limitations and
 tests required. A task applies the relevant decision, checks its invariants

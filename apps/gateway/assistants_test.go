@@ -13,10 +13,18 @@ import (
 type versionStore struct {
 	memoryStore
 	assistant       Assistant
-	versions       []Assistant
-	models         []ModelDefinition
+	versions        []Assistant
+	models          []ModelDefinition
 	providerManaged bool
 	providerConfig  ProviderConfiguration
+	profiles        []ProviderProfile
+}
+
+func (s *versionStore) ProviderProfiles(context.Context) ([]ProviderProfile, error) {
+	if s.profiles != nil {
+		return s.profiles, nil
+	}
+	return s.memoryStore.ProviderProfiles(context.Background())
 }
 
 func (s *versionStore) Models(ctx context.Context) ([]ModelDefinition, error) {
@@ -274,5 +282,28 @@ func TestAssistantValidationUsesDesiredProviderWhileApplicationPending(t *testin
 	a.Tools = []string{"builtin.text_stats"}
 	if err := s.validateAssistantModel(context.Background(), a); err != ErrToolCallingUnsupported {
 		t.Fatalf("validation against pending catalog: %v", err)
+	}
+}
+
+func TestAssistantModelValidationSpansProviderProfiles(t *testing.T) {
+	store := &versionStore{profiles: []ProviderProfile{
+		{ID: "default", Provider: "openai-compatible", MaxOutputTokens: 64,
+			Models: []ProviderModel{{ID: "test"}}},
+		{ID: "secondary", Provider: "openai-compatible", MaxOutputTokens: 64,
+			Models: []ProviderModel{{ID: "test"}}},
+	}}
+	s := &server{store: store}
+	assistant := defaultAssistant()
+	assistant.Model = "secondary/test"
+	if err := s.validateAssistantModel(context.Background(), assistant); err != nil {
+		t.Fatalf("qualified model rejected: %v", err)
+	}
+	assistant.Model = "test"
+	if err := s.validateAssistantModel(context.Background(), assistant); err != nil {
+		t.Fatalf("default alias rejected: %v", err)
+	}
+	assistant.Model = "secondary/missing"
+	if err := s.validateAssistantModel(context.Background(), assistant); err != ErrInvalidConfig {
+		t.Fatalf("unknown qualified model accepted: %v", err)
 	}
 }

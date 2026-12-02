@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"regexp"
+	"sort"
 	"strings"
 
 	"github.com/go-chi/chi/v5"
@@ -49,6 +50,7 @@ type Assistant struct {
 	Limits           AssistantLimits `json:"limits"`
 	Policy           AssistantPolicy `json:"policy"`
 	StructuredOutput json.RawMessage `json:"structured_output,omitempty"`
+	OutputMode       string          `json:"output_mode,omitempty"`
 }
 
 func defaultAssistant() Assistant {
@@ -62,6 +64,9 @@ func (a Assistant) validate() error {
 		return ErrInvalidConfig
 	}
 	if len(a.Directives) > 64 || len(a.Tools) > 64 || len(a.Skills) > 0 || len(a.KnowledgeBaseIDs) > 64 || a.Memory.Semantic || !a.Policy.RequireToolApproval {
+		return ErrInvalidConfig
+	}
+	if a.OutputMode != "" && a.OutputMode != "direct" && a.OutputMode != "windowed" && a.OutputMode != "strict" {
 		return ErrInvalidConfig
 	}
 	seen := map[string]bool{}
@@ -142,13 +147,20 @@ func applyAssistantPatch(current Assistant, patch json.RawMessage) (Assistant, e
 func (s *server) validateAssistantModel(ctx context.Context, a Assistant) error {
 	var models []ModelDefinition
 	// Validate against the desired catalog even while runtime application is pending.
-	config, e := s.store.ProviderConfiguration(ctx)
-	if e == nil {
-		models = providerDefinitions(config)
-	} else if errors.Is(e, ErrNotFound) {
-		models, e = s.store.Models(ctx)
-		if e != nil {
-			return e
+	profiles, e := s.store.ProviderProfiles(ctx)
+	if e == nil && len(profiles) > 0 {
+		models = providerPlaneDefinitions(profiles)
+	} else if e == nil || errors.Is(e, ErrNotFound) {
+		config, configErr := s.store.ProviderConfiguration(ctx)
+		if configErr == nil {
+			models = providerDefinitions(config)
+		} else if errors.Is(configErr, ErrNotFound) {
+			models, e = s.store.Models(ctx)
+			if e != nil {
+				return e
+			}
+		} else {
+			return configErr
 		}
 	} else {
 		return e
@@ -162,6 +174,30 @@ func (s *server) validateAssistantModel(ctx context.Context, a Assistant) error 
 		}
 	}
 	return ErrInvalidConfig
+}
+
+func providerPlaneDefinitions(profiles []ProviderProfile) []ModelDefinition {
+	definitions := make([]ModelDefinition, 0, len(profiles)*50)
+	for _, profile := range profiles {
+		for _, model := range profile.Models {
+			maxTokens := profile.MaxOutputTokens
+			capabilities := append([]string{"chat", "streaming"}, model.Capabilities...)
+			sort.Strings(capabilities)
+			definitions = append(definitions, ModelDefinition{
+				ID: profile.ID + "/" + model.ID, Provider: profile.Provider,
+				Capabilities: capabilities, MaxOutputTokens: &maxTokens,
+				ContextWindow: model.ContextWindow,
+			})
+			if profile.ID == "default" {
+				definitions = append(definitions, ModelDefinition{
+					ID: model.ID, Provider: profile.Provider, Capabilities: capabilities,
+					MaxOutputTokens: &maxTokens, ContextWindow: model.ContextWindow,
+				})
+			}
+		}
+	}
+	sort.Slice(definitions, func(i, j int) bool { return definitions[i].ID < definitions[j].ID })
+	return definitions
 }
 
 func validateAssistantCapabilities(a Assistant, model ModelDefinition) error {

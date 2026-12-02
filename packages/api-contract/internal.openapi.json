@@ -176,7 +176,9 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ProviderConfig"
+                "type": "object",
+                "additionalProperties": true,
+                "title": "Body"
               }
             }
           }
@@ -928,6 +930,10 @@
               }
             ],
             "title": "Structured Output"
+          },
+          "output_mode": {
+            "$ref": "#/components/schemas/OutputMode",
+            "default": "direct"
           }
         },
         "additionalProperties": false,
@@ -1266,6 +1272,15 @@
         ],
         "title": "ModelDiscovery"
       },
+      "OutputMode": {
+        "type": "string",
+        "enum": [
+          "direct",
+          "windowed",
+          "strict"
+        ],
+        "title": "OutputMode"
+      },
       "PluginConfiguration": {
         "properties": {
           "revision": {
@@ -1448,6 +1463,61 @@
         ],
         "title": "ProviderModelInput"
       },
+      "ProviderProfileState": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "provider": {
+            "type": "string",
+            "enum": [
+              "openai-compatible",
+              "ollama"
+            ],
+            "title": "Provider"
+          },
+          "base_url": {
+            "type": "string",
+            "title": "Base Url"
+          },
+          "api_key_ref": {
+            "type": "string",
+            "title": "Api Key Ref"
+          },
+          "api_key_configured": {
+            "type": "boolean",
+            "title": "Api Key Configured"
+          },
+          "max_output_tokens": {
+            "type": "integer",
+            "title": "Max Output Tokens"
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/ModelDefinition-Output"
+            },
+            "type": "array",
+            "title": "Models"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "provider",
+          "base_url",
+          "api_key_ref",
+          "api_key_configured",
+          "max_output_tokens",
+          "models"
+        ],
+        "title": "ProviderProfileState"
+      },
       "ProviderState": {
         "properties": {
           "revision": {
@@ -1484,6 +1554,13 @@
             },
             "type": "array",
             "title": "Models"
+          },
+          "profiles": {
+            "items": {
+              "$ref": "#/components/schemas/ProviderProfileState"
+            },
+            "type": "array",
+            "title": "Profiles"
           }
         },
         "type": "object",

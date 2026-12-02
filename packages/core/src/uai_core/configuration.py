@@ -7,6 +7,8 @@ from uuid import UUID
 from jsonschema import Draft202012Validator
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, model_validator
 
+from .output import OutputMode
+
 
 DirectiveNames = Annotated[tuple[Annotated[str, Field(pattern=r'^[a-z][a-z0-9_.-]{0,99}$')], ...],
                            Field(max_length=64)]
@@ -50,6 +52,7 @@ class AssistantConfig(BaseModel):
     limits: ExecutionLimits = Field(default_factory=ExecutionLimits)
     policy: AssistantPolicy = Field(default_factory=AssistantPolicy)
     structured_output: dict[str, JsonValue] | None = None
+    output_mode: OutputMode = OutputMode.DIRECT
 
     @model_validator(mode='after')
     def reject_unimplemented_features(self) -> Self:

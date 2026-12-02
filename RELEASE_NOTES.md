@@ -2,6 +2,41 @@
 
 Date: 2026-10-26. This is a local, unpublished release candidate.
 
+## Unreleased working-tree changes (after the 0.1.0 RC)
+
+These changes are not part of the published 0.1.0 artifacts. No commit, push,
+package publication, image publication or license change was made.
+
+- Provider control plane: multiple named provider profiles, qualified
+  `profile/model` routes, atomic desired/applied replacement, monotonic
+  revisions, encrypted/environment credentials, catalog synchronization and a
+  provider adapter registry. Legacy single-provider configuration remains
+  accepted.
+- Output publication: bounded direct/windowed/strict modes, mandatory
+  `after_model` validation, strict transformation, fail-closed guard
+  timeout/exception handling and no publication of intermediate agent text.
+- Runtime: unified execution engine for chat and tool-calling strategies;
+  strategies yield candidate text and cannot publish SSE directly.
+- Configuration: strict `uai/v2alpha1` assistant YAML/JSON with safe parsing,
+  canonical hashes and `uai validate|diff|apply|export|schema`.
+- Evaluation: deterministic, versioned dataset/result library with schema,
+  tool, policy, citation and retrieval metrics. No hosted evaluation service.
+- Migrations/upgrades: 14→16→17 fixture, future-schema refusal and migration
+  catalog consistency test. No released migration was edited.
+- Documentation: `docs/evolution/` assessment, architecture, roadmap, status,
+  acceptance, risks, compatibility, testing, evaluation, licensing and final
+  report.
+
+Known limits remain: no project isolation, MCP, skills, semantic memory,
+hybrid retrieval, LLMGateway integration, distributed execution, LLM judge or
+full durable checkpoint engine. Direct output mode is not preventive.
+
+Validation performed in this working tree: `make test` exit 0 (runtime 386
+passed, 3 skipped), `make build-packages` exit 0, `make e2e` exit 0,
+`make test-console-browser` 27 passed, `make docs` exit 0. P0 upgrade,
+two-instance and restore gates passed before the later P1/P2 library changes;
+their migrations and deployment paths were unchanged.
+
 ## What it includes
 
 - Go gateway, Python runtime, ingestion worker and SvelteKit console.

@@ -10,6 +10,9 @@ import (
 	"slices"
 )
 
+// 20 profiles x 50 models plus default-profile aliases for legacy clients.
+const maxProviderCatalogModels = 20*50 + 50
+
 type ModelDefinition struct {
 	ID              string   `json:"id"`
 	Provider        string   `json:"provider"`
@@ -54,8 +57,8 @@ func loadRuntimeModels(ctx context.Context, c Config) ([]ModelDefinition, error)
 	if response.StatusCode != 200 {
 		return nil, errors.New("runtime catalog unavailable")
 	}
-	data, e := io.ReadAll(io.LimitReader(response.Body, 65537))
-	if e != nil || len(data) > 65536 {
+	data, e := io.ReadAll(io.LimitReader(response.Body, 4*1024*1024+1))
+	if e != nil || len(data) > 4*1024*1024 {
 		return nil, errors.New("runtime catalog oversized")
 	}
 	var models []ModelDefinition
@@ -67,7 +70,7 @@ func loadRuntimeModels(ctx context.Context, c Config) ([]ModelDefinition, error)
 	if decoder.Decode(new(any)) != io.EOF {
 		return nil, ErrInvalidConfig
 	}
-	if len(models) == 0 || len(models) > 50 {
+	if len(models) == 0 || len(models) > maxProviderCatalogModels {
 		return nil, ErrInvalidConfig
 	}
 	for _, m := range models {

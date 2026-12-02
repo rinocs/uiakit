@@ -6,6 +6,11 @@ import httpx
 import pytest
 from contextlib import contextmanager
 
+from uai_core.builtin.directives import install_builtin_directives
+from uai_core.capabilities import ModelDefinition
+from uai_core.configuration import AssistantConfig
+from uai_core.directives import Directive, DirectiveRegistry
+from uai_core.output import OutputMode
 from uai_runtime.app import create_app
 from uai_runtime.provider import OpenAIProvider
 
@@ -246,3 +251,61 @@ def test_history_accepts_long_assistant_output_but_limits_user_messages():
     body['messages'] = [{'role': 'user', 'content': 'a' * 32001}]
     with client() as c:
         assert c.post('/internal/v1/runs', json=body, headers={'Authorization': 'Bearer internal-secret'}).status_code == 422
+
+
+class RejectSecret(Directive):
+    def __init__(self):
+        super().__init__(name='test.reject_secret', priority=0)
+
+    async def after_model(self, context):
+        if 'SECRET' in context.model_output:
+            raise ValueError('rejected')
+        return context
+
+
+def test_strict_output_is_never_published_before_validation():
+    registry = DirectiveRegistry()
+    install_builtin_directives(registry)
+    registry.register_guard(RejectSecret())
+
+    def handler(request):
+        return httpx.Response(200, text=(
+            'data: {"choices":[{"delta":{"content":"SEC"}}]}\n\n'
+            'data: {"choices":[{"delta":{"content":"RET"}}]}\n\n'
+            'data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\n'
+            'data: [DONE]\n\n'))
+
+    with client(handler=handler, output_mode=OutputMode.STRICT,
+                directive_registry=registry) as c:
+        response = c.post('/internal/v1/runs', json=request_body(),
+                          headers={'Authorization': 'Bearer internal-secret'})
+    result = events(response)
+    assert [item['event_type'] for item in result] == ['agent.started', 'agent.failed']
+    assert result[-1]['payload']['code'] == 'directive_failed'
+    assert 'SECRET' not in response.text
+
+
+def test_structured_output_is_validated_before_publication():
+    assistant = AssistantConfig(id=uuid4(), version=1, name='Test', model='test',
+                                system_prompt='Helpful',
+                                structured_output={'type': 'object',
+                                                   'required': ['ok'],
+                                                   'properties': {'ok': {'type': 'boolean'}}})
+
+    def handler(request):
+        line = json.dumps({'choices': [{'delta': {'content': json.dumps({'ok': False})}}]})
+        return httpx.Response(200, text=(
+            f'data: {line}\n\n'
+            'data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\n'
+            'data: [DONE]\n\n'))
+
+    with client(handler=handler, model_definition=ModelDefinition(
+            id='test', capabilities={'chat', 'streaming', 'structured_output'})) as c:
+        body = request_body()
+        body['assistant'] = assistant.model_dump(mode='json')
+        response = c.post('/internal/v1/runs', json=body,
+                          headers={'Authorization': 'Bearer internal-secret'})
+    result = events(response)
+    assert [item['event_type'] for item in result] == ['agent.started', 'response.delta',
+                                                       'response.completed']
+    assert result[1]['payload']['text'] == '{"ok": false}'

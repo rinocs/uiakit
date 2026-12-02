@@ -24,9 +24,10 @@ services:
       ISOLATED_PLUGIN_MANIFEST: /app/configs/plugins/isolated-example.json
       TOOL_ALLOWED_CONNECTORS: mocktool,isolated_example
       MODEL_TOOL_CALLING: "true"
-      UAI_EGRESS_ALLOW: mock-provider:9000,isolated-plugin:8090
+      UAI_EGRESS_ALLOW: mock-provider:9000,mock-provider-b:9000,isolated-plugin:8090
     depends_on:
       mock-provider: {condition: service_healthy}
+      mock-provider-b: {condition: service_healthy}
       mock-tool: {condition: service_healthy}
       isolated-plugin: {condition: service_healthy}
   gateway:
@@ -38,6 +39,23 @@ services:
     volumes:
       - ./tests/e2e/mock_provider.py:/fixture/mock_provider.py:ro
     networks: [backend]
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9000/health', timeout=2)"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  mock-provider-b:
+    image: python:3.13.12-slim
+    command: [python, /fixture/mock_provider.py]
+    volumes:
+      - ./tests/e2e/mock_provider.py:/fixture/mock_provider.py:ro
+    environment:
+      MOCK_PROVIDER_LABEL: secondary
+    networks: [backend]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
     healthcheck:
       test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9000/health', timeout=2)"]
       interval: 2s
