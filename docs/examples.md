@@ -88,6 +88,25 @@ curl -s "$UAI_BASE_URL/v1/models" \
   -H "Authorization: Bearer $UAI_API_KEY"
 ```
 
+### Python debugging assistant
+
+The `configs/assistants/python-debugger.json` example defines an Italian-language
+mentor that explains a bug, suggests a small fix, and gives the expected result.
+From the repository root, set `UAI_MODEL` to an ID from the model catalog and
+create the assistant with a credential that has `assistants:write`:
+
+```bash
+jq --arg model "$UAI_MODEL" '.model = $model' configs/assistants/python-debugger.json |
+  curl --fail-with-body --silent --show-error "$UAI_BASE_URL/v1/assistants" \
+    -H "Authorization: Bearer $UAI_API_KEY" \
+    -H 'Content-Type: application/json' --data-binary @-
+```
+
+In the Playground, select **Mentore Python** and ask:
+«Voglio che `somma(2, 3)` restituisca il numero `5`. La funzione
+`def somma(a, b): return str(a) + str(b)` restituisce invece `"23"`.
+Quale riga devo cambiare?».
+
 ## Conversations and SSE
 
 Create a conversation:
