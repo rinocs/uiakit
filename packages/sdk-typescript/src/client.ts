@@ -17,6 +17,7 @@ import type {
   Approval,
   Conversation,
   ConversationInput,
+  ConversationSummary,
   Credential,
   CredentialInput,
   CredentialRotation,
@@ -27,6 +28,7 @@ import type {
   Health,
   KnowledgeBase,
   KnowledgeBaseExport,
+  KnowledgeBaseExportChunk,
   KnowledgeBaseInput,
   KnowledgeBasePatch,
   KnowledgeBaseVersion,
@@ -390,6 +392,11 @@ class ConversationsResource {
     this.#client = client;
   }
 
+  list(options: { before?: string; limit?: number; signal?: AbortSignal } = {}): Promise<ConversationSummary[]> {
+    const { before, limit, signal } = options;
+    return this.#client.request(operations.listConversations, { signal, query: { before, limit } });
+  }
+
   create(
     input: ConversationInput,
     options: { signal?: AbortSignal } = {},
@@ -635,6 +642,18 @@ class DocumentsResource {
     this.#client = client;
   }
 
+  chunks(
+    id: string,
+    options: { chunkId?: string; limit?: number; offset?: number; signal?: AbortSignal } = {},
+  ): Promise<KnowledgeBaseExportChunk[]> {
+    const { chunkId, limit, offset, signal } = options;
+    return this.#client.request(operations.listDocumentChunks, {
+      signal,
+      pathParams: { id },
+      query: { chunk_id: chunkId, limit, offset },
+    });
+  }
+
   list(
     knowledgeBaseId?: string,
     options: { signal?: AbortSignal } = {},
@@ -751,8 +770,9 @@ class ApprovalsResource {
     this.#client = client;
   }
 
-  list(options: { signal?: AbortSignal } = {}): Promise<Approval[]> {
-    return this.#client.request(operations.listApprovals, options);
+  list(options: { runId?: string; signal?: AbortSignal } = {}): Promise<Approval[]> {
+    const { runId, signal } = options;
+    return this.#client.request(operations.listApprovals, { signal, query: { run_id: runId } });
   }
 
   get(

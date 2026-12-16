@@ -60,6 +60,26 @@ func (s *PostgresStore) Document(ctx context.Context, id string) (Document, erro
 		id, currentPrincipal(ctx).ID, currentPrincipal(ctx).isAdmin()))
 }
 
+func (s *PostgresStore) DocumentChunks(ctx context.Context, id, chunkID string, limit, offset int) ([]ExportChunk, error) {
+	if _, e := s.Document(ctx, id); e != nil {
+		return nil, e
+	}
+	query := `SELECT ` + exportChunkColumns + ` FROM document_chunks c WHERE c.document_id=$1`
+	args := []any{id, limit, offset}
+	if chunkID != "" {
+		query += ` AND c.chunk_id=$2`
+		args = []any{id, chunkID}
+	} else {
+		query += ` ORDER BY c.document_version DESC,c.chunk_index,c.chunk_id LIMIT $2 OFFSET $3`
+	}
+	rows, e := s.pool.Query(ctx, query, args...)
+	if e != nil {
+		return nil, e
+	}
+	defer rows.Close()
+	return collectExportChunks(rows)
+}
+
 func (s *PostgresStore) DocumentByHash(ctx context.Context, kbID, hash string) (Document, error) {
 	return scanDocument(s.pool.QueryRow(ctx, `SELECT `+documentColumns+`
 		FROM documents d

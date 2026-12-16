@@ -12,6 +12,8 @@ import (
 	"mime"
 	"net/http"
 	"path"
+	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -25,6 +27,7 @@ const (
 )
 
 var ErrStorageUnavailable = errors.New("storage_unavailable")
+var documentChunkID = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
 type Document struct {
 	ID              string    `json:"id"`
@@ -155,6 +158,7 @@ func (s *server) documentRoutes(r chi.Router) {
 	r.With(requireScope("documents:read")).Get("/v1/documents", s.listDocuments)
 	r.With(requireScope("documents:write")).Post("/v1/documents", s.uploadDocument)
 	r.With(requireScope("documents:read")).Get("/v1/documents/{id}", s.getDocument)
+	r.With(requireScope("documents:read"), requireScope("knowledge-bases:read")).Get("/v1/documents/{id}/chunks", s.listDocumentChunks)
 	r.With(requireScope("documents:write")).Delete("/v1/documents/{id}", s.deleteDocument)
 }
 
@@ -190,6 +194,43 @@ func (s *server) getDocument(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	respond(w, 200, doc)
+}
+
+func (s *server) listDocumentChunks(w http.ResponseWriter, r *http.Request) {
+	id := chi.URLParam(r, "id")
+	if !validID(id) {
+		problem(w, 422, "invalid_id")
+		return
+	}
+	query := r.URL.Query()
+	chunkID := query.Get("chunk_id")
+	limit, offset := 50, 0
+	var e error
+	if raw := query.Get("limit"); raw != "" {
+		limit, e = strconv.Atoi(raw)
+		if e != nil || limit < 1 || limit > 100 {
+			problem(w, 422, "invalid_chunk_filter")
+			return
+		}
+	}
+	if raw := query.Get("offset"); raw != "" {
+		value, e := strconv.ParseInt(raw, 10, 32)
+		if e != nil || value < 0 {
+			problem(w, 422, "invalid_chunk_filter")
+			return
+		}
+		offset = int(value)
+	}
+	if chunkID != "" && (!documentChunkID.MatchString(chunkID) || offset != 0) {
+		problem(w, 422, "invalid_chunk_filter")
+		return
+	}
+	chunks, e := s.store.DocumentChunks(r.Context(), id, chunkID, limit, offset)
+	if e != nil {
+		storeError(w, e)
+		return
+	}
+	respond(w, 200, chunks)
 }
 
 func (s *server) uploadDocument(w http.ResponseWriter, r *http.Request) {

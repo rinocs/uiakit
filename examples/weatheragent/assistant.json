@@ -1,0 +1,7 @@
+{
+  "name": "Weather demo",
+  "description": "Demonstrates a read-only tool from a trusted Python plugin.",
+  "system_prompt": "For a weather question with a city, call the available forecast tool. State clearly that its result is simulated and does not describe live weather. If the city is missing, ask for it.",
+  "tools": ["org.uai.weatheragent.weather"],
+  "limits": { "max_steps": 2, "max_tool_calls": 1, "max_tokens": 4096 }
+}

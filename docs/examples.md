@@ -1,8 +1,15 @@
 # Examples
 
 Copy-paste examples for the public API, RAG, tools, widgets, SDKs and operations.
-For a runnable web app with a dedicated agent, see the
-[FastAPI study tutor](fastapi.md).
+
+| To build | Start here |
+| --- | --- |
+| A basic conversational agent | [Create an assistant](#assistants), then [open a conversation and stream a response](#conversations-and-sse) |
+| An agent in a web application | [FastAPI study tutor](fastapi.md), with a dedicated assistant and embedded chat widget |
+| An assistant that cites uploaded documents | [RAG with citations](#rag-with-citations) |
+| A Python plugin whose tool an agent can call | [Weather agent and trusted plugin](#weather-agent-and-trusted-plugin) |
+| A plugin in its own process | [Isolated HTTP plugin](#isolated-http-plugin) |
+
 All examples assume a local installation and that you export:
 
 ```bash
@@ -342,9 +349,16 @@ event contains `payload.citations`:
 }
 ```
 
-Validate a citation against the KB export: match `chunk_id`, document, version,
-page and offsets. Retrieval is filtered by authorized KB and active index version;
-an empty ACL or missing index fails closed.
+Read the exact passage using `document_id` and `chunk_id` from the citation:
+
+```bash
+curl -fsS "$UAI_BASE_URL/v1/documents/<document-id>/chunks?chunk_id=<chunk-id>" \
+  -H "Authorization: Bearer $UAI_API_KEY"
+```
+
+Match the document hash, version, page and offsets against the event. Access
+requires `documents:read` and `knowledge-bases:read`. The lookup reads a single
+document even if the knowledge base exceeds the export limit.
 
 ## Tools and approvals
 
@@ -392,6 +406,48 @@ curl -s "$UAI_BASE_URL/v1/plugins/<plugin-id>/health" \
 
 Configuration/activation is an admin action documented in [plugins.md](plugins.md)
 and [console.md](console.md).
+
+### Weather agent and trusted plugin
+
+The [runnable weather example](https://github.com/rinocs/uiakit/tree/main/examples/weatheragent)
+shows the path from Python code to an agent using the tool. The example forecasts
+are simulated. The Docker override uses a separate runtime image and requires a
+configured model that supports function calling with namespaced tool IDs.
+
+1. Use the [weather plugin source](https://github.com/rinocs/uiakit/blob/main/plugins/examples/weatheragent/src/uai_plugin_weatheragent/__init__.py)
+   as a template. Its `PluginManifest` declares the namespace and `tools`
+   capability. The `register` method gives the registrar the tool metadata,
+   Pydantic input/output models, and async handler.
+2. Package it in the runtime image and pass the installed plugin and its config
+   model to `from_env(additional_plugins=...)` in a trusted host entry point.
+   The example `Dockerfile` and `runtime.py` show both steps.
+3. Configure the plugin with `PUT /v1/plugins/{id}` and the catalog’s `If-Match`
+   ETag. Put its tool ID in the assistant’s `tools` array. The demo script creates
+   the assistant, streams a message and checks the `tool_execution.completed`
+   audit event for that tool.
+
+For a directive instead of a tool, the
+[Hello plugin](https://github.com/rinocs/uiakit/tree/main/plugins/examples/hello)
+ships with the stock runtime. Activate `org.uai.hello` and set
+`"directives": ["org.uai.hello.greeting"]` on an assistant. It adds `Hello!` to
+the latest user message before model invocation. For observability callbacks,
+see [events and hooks](events-hooks.md).
+
+### Isolated HTTP plugin
+
+Use the [isolated echo server](https://github.com/rinocs/uiakit/blob/main/plugins/examples/isolated-http/server.py)
+as the server-side template. The host approves a
+[matching manifest](https://github.com/rinocs/uiakit/blob/main/configs/plugins/isolated-example.json),
+configures `ISOLATED_PLUGIN_URL`, `ISOLATED_PLUGIN_TOKEN` and
+`ISOLATED_PLUGIN_MANIFEST`, and includes the connector in `TOOL_ALLOWED_CONNECTORS`
+and the service destination in `UAI_EGRESS_ALLOW`. The server and runtime use the
+same connector token. The control headers and JSON responses are shown in the
+server source and exercised by the Docker fixtures.
+
+Activate `org.uai.isolated` through the public Plugins API and select
+`org.uai.isolated.echo` in the assistant’s `tools` array. `make e2e` demonstrates
+the full round trip across the gateway, execution runtime and isolated process.
+See [isolated plugin installation and operation](plugins.md#http-isolated-plugins) for deployment details.
 
 ## Widget token
 

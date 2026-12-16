@@ -40,6 +40,18 @@ test('duplicate SSE events do not duplicate text', async ({ page }) => {
   expect(text?.trim()).toBe('Ciao');
 });
 
+test('playground links an approval wait to the run that requested it', async ({ page }) => {
+  await login(page, 'admin-key');
+  await page.goto('/playground?conversation=00000000-0000-4000-8000-0000000000c4');
+  await page.locator('#playground-input').fill('Apri un ticket');
+  await page.getByRole('button', { name: 'Invia' }).click();
+  const link = page.getByRole('link', { name: 'Apri le approvazioni di questo run' });
+  await expect(link).toHaveAttribute('href', '/runs/00000000-0000-4000-8000-000000000102#approvals');
+  await link.click();
+  await expect(page.getByRole('heading', { name: 'Approvazioni collegate' })).toBeVisible();
+  await expect(page.locator('#approvals').getByRole('link', { name: /example\.write/ })).toHaveCount(1);
+});
+
 test('interrupted stream is not success and replay completes with the same idempotency key', async ({ page }) => {
   await login(page, 'admin-key');
   await page.goto('/playground?conversation=00000000-0000-4000-8000-0000000000c7');

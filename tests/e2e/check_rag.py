@@ -59,6 +59,15 @@ for citation in payload['citations']:
     assert citation['start'] == chunk['start'] and citation['end'] == chunk['end']
     assert citation['knowledge_base_id'] == kb
     assert citation['document_id'] in {doc['id'] for doc in export['documents']}
+    chunk_path = '/v1/documents/' + citation['document_id'] + '/chunks'
+    status, _, raw = request(chunk_path + '?chunk_id=' + citation['chunk_id'])
+    assert status == 200 and json.loads(raw) == [chunk], (status, raw)
+    status, _, raw = request(chunk_path + '?chunk_id=' + '0' * 64)
+    assert status == 200 and json.loads(raw) == [], (status, raw)
+    assert request(chunk_path + '?chunk_id=invalid')[0] == 422
+    status, _, raw = request('/v1/credentials', {'role': 'reader', 'scopes': ['documents:read', 'knowledge-bases:read']})
+    assert status == 201, (status, raw)
+    assert request(chunk_path + '?chunk_id=' + citation['chunk_id'], key=json.loads(raw)['api_key'])[0] == 404
 # The assistant version remains the operator's; retrieval never changes prompt/policy.
 assert assistant['system_prompt'] == 'Answer only from provided context.'
 assert assistant['knowledge_base_ids'] == [kb]

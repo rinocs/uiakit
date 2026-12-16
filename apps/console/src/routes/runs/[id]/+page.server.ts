@@ -2,7 +2,8 @@ import { error, fail, redirect } from '@sveltejs/kit';
 import { clientFor, gatewayMessage } from '$lib/server/gateway';
 
 export const load = async ({ params, locals }) => {
-  const client = clientFor(locals.session!.apiKey);
+  const { apiKey, principal } = locals.session!;
+  const client = clientFor(apiKey);
   let run;
   try {
     run = await client.agentRuns.get(params.id);
@@ -11,13 +12,15 @@ export const load = async ({ params, locals }) => {
   }
   const [audit, approvals] = await Promise.all([
     client.auditEvents.list({ runId: params.id, limit: 100 }).catch(() => null),
-    client.approvals.list().catch(() => []),
+    principal.scopes.includes('approvals:read')
+      ? client.approvals.list({ runId: params.id }).catch(() => null)
+      : null,
   ]);
   return {
     run,
     audit,
-    approvals: approvals.filter((approval) => approval.run_id === params.id),
-    principal: locals.session!.principal,
+    approvals,
+    principal,
   };
 };
 

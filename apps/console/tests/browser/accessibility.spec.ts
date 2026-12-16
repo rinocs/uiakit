@@ -30,6 +30,10 @@ test('console pages have no serious accessibility violations and hardened browse
   await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
   expect(await seriousViolations(page)).toEqual([]);
 
+  await page.getByRole('link', { name: 'Conversazioni', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Conversazioni', level: 1 })).toBeVisible();
+  expect(await seriousViolations(page)).toEqual([]);
+
   await page.getByRole('link', { name: 'Assistenti', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Assistenti' })).toBeVisible();
   expect(await seriousViolations(page)).toEqual([]);

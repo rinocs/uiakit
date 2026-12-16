@@ -19,12 +19,9 @@
 </header>
 
 {#if data.chunks.length === 0}
-  <p class="empty">Nessun chunk disponibile per questo documento.</p>
+  <p class="empty">{data.selectedChunk ? 'Il passaggio citato non è più disponibile.' : 'Nessun passaggio disponibile in questa pagina.'}</p>
 {:else}
-  <p class="muted">
-    {data.chunks.length} chunk esportati. La vista è filtrata sul documento e sulla
-    knowledge base autorizzata.
-  </p>
+  <h2>{data.selectedChunk ? 'Passaggio citato' : 'Passaggi del documento'}</h2>
   <ol class="chunk-list">
     {#each data.chunks as chunk (chunk.chunk_id)}
       <li id={`chunk-${chunk.chunk_id}`} class:selected={data.selectedChunk === chunk.chunk_id}>
@@ -39,4 +36,12 @@
       </li>
     {/each}
   </ol>
+{/if}
+
+{#if data.selectedChunk || data.previous !== null || data.next !== null}
+  <nav class="head-actions" aria-label="Passaggi del documento">
+    {#if data.selectedChunk}<a class="button secondary" href="?">Sfoglia il documento</a>{/if}
+    {#if data.previous !== null}<a class="button secondary" href={`?offset=${data.previous}`}>Pagina precedente</a>{/if}
+    {#if data.next !== null}<a class="button secondary" href={`?offset=${data.next}`}>Pagina successiva</a>{/if}
+  </nav>
 {/if}

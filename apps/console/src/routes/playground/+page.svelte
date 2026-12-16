@@ -20,6 +20,9 @@
     {/if}
   </div>
   <div class="head-actions">
+    {#if data.principal.scopes.includes('conversations:read')}
+      <a class="button secondary" href="/conversations">Conversazioni</a>
+    {/if}
     {#if data.conversationId}
       <a class="button secondary" href={`/conversations/${data.conversationId}`}>Cronologia</a>
       <a class="button secondary" href={`/runs?conversation=${data.conversationId}`}>Run</a>

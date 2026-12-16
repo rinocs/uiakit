@@ -8,7 +8,12 @@ import (
 
 func (s *server) approvalRoutes(r chi.Router) {
 	r.With(requireScope("approvals:read")).Get("/v1/approvals", func(w http.ResponseWriter, r *http.Request) {
-		approvals, e := s.store.Approvals(r.Context())
+		runID := r.URL.Query().Get("run_id")
+		if runID != "" && !validID(runID) {
+			problem(w, 422, "invalid_id")
+			return
+		}
+		approvals, e := s.store.Approvals(r.Context(), runID)
 		if e != nil {
 			storeError(w, e)
 			return

@@ -27,7 +27,7 @@ def available_tools(context: ExecutionContext,
         required = (definition.permissions - connectors) | {'tools:execute'}
         if (definition.id in assistant.tools and definition.id in context.authority.allowed_tool_ids
                 and required <= context.authority.scopes and definition.risk_level == 'read_only'
-                and definition.executor in ('builtin', 'http')):
+                and definition.executor in ('builtin', 'http', 'isolated')):
             allowed[definition.id] = definition
     return allowed
 

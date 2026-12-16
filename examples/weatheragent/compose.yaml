@@ -1,0 +1,9 @@
+services:
+  runtime:
+    image: uai-runtime-weatheragent:0.1.0
+    build:
+      context: .
+      dockerfile: examples/weatheragent/Dockerfile
+    command: [uvicorn, 'weather_runtime:create_app', --factory, --host, 0.0.0.0, --port, '8000', --no-access-log, --limit-concurrency, '32', --timeout-graceful-shutdown, '130']
+    environment:
+      MODEL_TOOL_CALLING: 'true'

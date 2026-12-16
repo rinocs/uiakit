@@ -35,8 +35,9 @@ consumed or consuming an expired/unapproved one fails with stable code.
 | POST | `/v1/approvals/{id}/reject` | `approvals:write` |
 
 Only operator/admin can receive these scopes; a key reader doesn't get them
-automatically. The list is sorted by creation and limited to 200 items. Le
-answers expose bindings and snapshots, never arguments or secrets.
+automatically. The list is sorted by creation and limited to 200 items. Pass
+`run_id` to apply the limit within a run. Responses expose binding details and
+policy snapshots.
 
 ## Decision and run
 
@@ -48,7 +49,12 @@ The decision uses a transaction with approval and run locks:
 - if the run is no longer `waiting_approval` (deleted or already terminated),
   the approval is invalidated and the decision is rejected;
 - `approve` takes the run from `waiting_approval` to `running`;
-- `reject` makes the run `failed`;
+- `reject` makes the waiting run `failed` with a replayable `approval_rejected`
+  event;
+- expiry is recorded on approval lookup, listing, or a late decision. When a
+  waiting run has no approvals left that can be acted on, it ends with a
+  replayable `approval_expired` event. If an unused approved binding expires,
+  its prior decision remains in the audit log;
 - each decision writes an `approval.approved`/`approval.rejected` audit event
   with run, correlation, topic digest, tool/version and outcome
   ([audit.md](audit.md)).

@@ -47,14 +47,20 @@
         {#if run.finished_at}<dt>Terminato</dt><dd>{new Date(run.finished_at).toLocaleString('it-IT')}</dd>{/if}
         {#if run.cancel_requested_at}<dt>Cancel richiesto</dt><dd>{new Date(run.cancel_requested_at).toLocaleString('it-IT')}</dd>{/if}
       </dl>
-      {#if run.status === 'waiting_approval'}
+      {#if run.status === 'waiting_approval' && data.approvals?.length}
         <p class="notice">Il run attende una decisione umana. Le approvazioni collegate sono qui sotto.</p>
       {/if}
     </div>
 
-    <div class="panel">
+    <div class="panel" id="approvals">
       <h2>Approvazioni collegate</h2>
-      {#if data.approvals.length === 0}
+      {#if data.approvals === null}
+        {#if data.principal.scopes.includes('approvals:read')}
+          <p class="error" role="alert">Impossibile caricare le approvazioni per questo run.</p>
+        {:else}
+          <p class="notice">Approvazioni non disponibili per il tuo ruolo.</p>
+        {/if}
+      {:else if data.approvals.length === 0}
         <p class="empty">Nessuna approvazione per questo run.</p>
       {:else}
         <ul class="list">

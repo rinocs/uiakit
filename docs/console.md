@@ -49,6 +49,11 @@ Also available are KB/documents (upload, job, reindex, export, source),
 read-only tools, installed plugins, and immutable binding approvals.
 Conversations, runs and playgrounds with SSE/cancel/quotes are available in
 M5-09; the playground uses a server-side SSE proxy and does not expose the key.
+The Conversations page lists accessible conversations by creation time and opens
+their message history. Citation links open the cited passage, with a separate
+paginated view for browsing the rest of the document.
+When a Playground request pauses for approval, its link opens the approval
+section of that run. The list is scoped to the run, including older approvals.
 
 ## Try a document assistant
 

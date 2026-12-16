@@ -71,6 +71,18 @@ type ConversationInput struct {
 	AssistantID string `json:"assistant_id"`
 }
 
+type ConversationListOptions struct {
+	Before string
+	Limit  int
+}
+
+type ConversationSummary struct {
+	ID            string `json:"id"`
+	AssistantID   string `json:"assistant_id"`
+	AssistantName string `json:"assistant_name"`
+	CreatedAt     string `json:"created_at"`
+}
+
 type Message struct {
 	Role      string     `json:"role"`
 	Content   string     `json:"content"`
@@ -221,6 +233,25 @@ type Document struct {
 	SHA256          string `json:"sha256"`
 	CreatedAt       string `json:"created_at"`
 	IngestionState  string `json:"ingestion_state"`
+}
+
+type DocumentChunkListOptions struct {
+	ChunkID string
+	Limit   int
+	Offset  int
+}
+
+type DocumentChunk struct {
+	ChunkID         string `json:"chunk_id"`
+	DocumentID      string `json:"document_id"`
+	DocumentHash    string `json:"document_hash"`
+	DocumentVersion int    `json:"document_version"`
+	Page            int    `json:"page"`
+	Start           int    `json:"start"`
+	End             int    `json:"end"`
+	Text            string `json:"text"`
+	ChunkSize       int    `json:"chunk_size"`
+	Overlap         int    `json:"overlap"`
 }
 
 type DocumentJob struct {

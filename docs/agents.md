@@ -3,7 +3,7 @@
 ## Read-only path
 
 `ToolCallingAgent` exposes only `read_only` tools with executor to the model
-`builtin`/`http`, after the intersection of assistant selection, grant del
+`builtin`/`http`/`isolated`, after the intersection of assistant selection, grant del
 principal, `tools:execute`, and allowlist connector of the host. The model produces
 OpenAI-compatible tool call; a partial or malformed JSON never comes
 executed. The tool result is returned as an inert `tool` message, not as

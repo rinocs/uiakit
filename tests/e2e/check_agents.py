@@ -10,8 +10,8 @@ KEY = os.environ['UAI_TEST_KEY']
 TOOL = os.environ.get('MOCK_TOOL_URL', 'http://mock-tool:9100')
 
 
-def request(path, body=None, method=None, key=KEY, idem=None):
-    headers = {'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json'}
+def request(path, body=None, method=None, key=KEY, idem=None, extra=None):
+    headers = {'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json', **(extra or {})}
     if idem:
         headers['Idempotency-Key'] = idem
     req = Request(BASE + path, data=json.dumps(body).encode() if body is not None else None,
@@ -57,6 +57,32 @@ def message(conversation_id, content, idem):
     assert events[-1]['event_type'] in ('response.completed', 'agent.failed')
     return events
 
+
+def check_isolated_agent():
+    plugin_path = '/v1/plugins/org.uai.isolated'
+    status, headers, raw = request('/v1/plugins')
+    assert status == 200, (status, raw)
+    status, headers, raw = request(plugin_path, {'enabled': True, 'config': {}}, 'PUT',
+                                   extra={'If-Match': headers['ETag']})
+    assert status == 200 and json.loads(raw)['applied'], (status, raw)
+    try:
+        isolated_chat = conversation(assistant(['org.uai.isolated.echo']))
+        events = message(isolated_chat, '__e2e_tool_isolated__', 'agent-e2e-isolated')
+        assert events[-1]['event_type'] == 'response.completed', events[-1]
+        assert events[-1]['payload']['text'] == 'Tool result: {"text":"hello isolated"}', events[-1]
+        status, _, raw = request('/v1/audit-events?run_id=' + events[0]['run_id'])
+        assert status == 200 and any(item['action'] == 'tool_execution.completed' and
+                                     item['details']['tool_id'] == 'org.uai.isolated.echo'
+                                     for item in json.loads(raw)), (status, raw)
+    finally:
+        status, _, raw = request(plugin_path, method='DELETE', extra={'If-Match': headers['ETag']})
+        assert status == 200 and json.loads(raw)['applied'], (status, raw)
+    print('Agent invoked a host-approved isolated plugin and recorded its result: passed')
+
+
+if sys.argv[1:] == ['isolated']:
+    check_isolated_agent()
+    sys.exit(0)
 
 read_agent = assistant(['mocktool.read'])
 read_chat = conversation(read_agent)

@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -26,18 +28,21 @@ func scanApproval(row interface{ Scan(...any) error }) (Approval, error) {
 	return approval, e
 }
 
-func (s *PostgresStore) expireApprovals(ctx context.Context, id string) error {
+func (s *PostgresStore) expireApprovals(ctx context.Context, id, runID string) error {
 	tx, e := s.pool.Begin(ctx)
 	if e != nil {
 		return e
 	}
 	defer tx.Rollback(ctx)
-	query := `UPDATE approvals SET status='expired'
+	query := `UPDATE approvals SET status='expired',decided_at=NULL,decided_by=NULL
 		WHERE status IN ('pending','approved') AND expires_at<=now()`
 	args := []any{}
 	if id != "" {
 		query += ` AND id=$1`
 		args = append(args, id)
+	} else if runID != "" {
+		query += ` AND run_id=$1`
+		args = append(args, runID)
 	}
 	rows, e := tx.Query(ctx, query+` RETURNING id::text,run_id::text,arguments_digest,tool_id,tool_version`, args...)
 	if e != nil {
@@ -57,6 +62,7 @@ func (s *PostgresStore) expireApprovals(ctx context.Context, id string) error {
 	if e = rows.Err(); e != nil {
 		return e
 	}
+	closedCandidates := make(map[string]string)
 	for _, item := range expired {
 		actor, correlation, e := runAuditIdentity(ctx, tx, item.runID)
 		if e != nil {
@@ -70,16 +76,51 @@ func (s *PostgresStore) expireApprovals(ctx context.Context, id string) error {
 		}); e != nil {
 			return e
 		}
+		closedCandidates[item.runID] = correlation
+	}
+	// Access waiting runs in a stable order when a list expires several approvals.
+	runIDs := make([]string, 0, len(closedCandidates))
+	for id := range closedCandidates {
+		runIDs = append(runIDs, id)
+	}
+	slices.Sort(runIDs)
+	for _, id := range runIDs {
+		if e = finishApprovalRun(ctx, tx, id, closedCandidates[id], "approval_expired", nowUTC()); e != nil {
+			return e
+		}
 	}
 	return tx.Commit(ctx)
 }
 
-func (s *PostgresStore) Approvals(ctx context.Context) ([]Approval, error) {
-	if e := s.expireApprovals(ctx, ""); e != nil {
+func finishApprovalRun(ctx context.Context, tx pgx.Tx, runID, correlationID, code string, now time.Time) error {
+	payload, e := json.Marshal(map[string]string{"code": code})
+	if e != nil {
+		return e
+	}
+	event, e := json.Marshal(Event{ID: newID(), Type: "agent.failed", Version: 1,
+		Timestamp: now, RunID: runID, CorrelationID: correlationID, Payload: payload})
+	if e != nil {
+		return e
+	}
+	_, e = tx.Exec(ctx, `UPDATE agent_runs SET status='failed',finished_at=$2,updated_at=$2,
+		events=events || jsonb_build_array($3::jsonb)
+		WHERE id=$1 AND status='waiting_approval' AND ($4 OR NOT EXISTS (
+			SELECT 1 FROM approvals WHERE run_id=$1 AND status IN ('pending','approved') AND expires_at>$2
+		))`, runID, now, event, code == "approval_rejected")
+	return e
+}
+
+func (s *PostgresStore) Approvals(ctx context.Context, runID string) ([]Approval, error) {
+	if e := s.expireApprovals(ctx, "", runID); e != nil {
 		return nil, e
 	}
-	rows, e := s.pool.Query(ctx, `SELECT `+approvalColumns+`
-		FROM approvals a ORDER BY a.created_at DESC,a.id LIMIT 200`)
+	query := `SELECT ` + approvalColumns + ` FROM approvals a`
+	args := []any{}
+	if runID != "" {
+		query += ` WHERE a.run_id=$1`
+		args = append(args, runID)
+	}
+	rows, e := s.pool.Query(ctx, query+` ORDER BY a.created_at DESC,a.id LIMIT 200`, args...)
 	if e != nil {
 		return nil, e
 	}
@@ -96,7 +137,7 @@ func (s *PostgresStore) Approvals(ctx context.Context) ([]Approval, error) {
 }
 
 func (s *PostgresStore) Approval(ctx context.Context, id string) (Approval, error) {
-	if e := s.expireApprovals(ctx, id); e != nil {
+	if e := s.expireApprovals(ctx, id, ""); e != nil {
 		return Approval{}, e
 	}
 	return scanApproval(s.pool.QueryRow(ctx, `SELECT `+approvalColumns+`
@@ -132,6 +173,9 @@ func (s *PostgresStore) DecideApproval(ctx context.Context, id, decision string)
 			Digest: approval.ArgumentsDigest, Outcome: "expired",
 			Details: map[string]any{"tool_id": approval.ToolID, "tool_version": approval.ToolVersion},
 		}); e != nil {
+			return Approval{}, e
+		}
+		if e = finishApprovalRun(ctx, tx, approval.RunID, correlation, "approval_expired", now); e != nil {
 			return Approval{}, e
 		}
 		if e = tx.Commit(ctx); e != nil {
@@ -171,9 +215,8 @@ func (s *PostgresStore) DecideApproval(ctx context.Context, id, decision string)
 	}
 	decidedBy := currentPrincipal(ctx).ID
 	status, action := "approved", "approval.approved"
-	runStatus = "running"
 	if decision == "reject" {
-		status, action, runStatus = "rejected", "approval.rejected", "failed"
+		status, action = "rejected", "approval.rejected"
 	}
 	if _, e = tx.Exec(ctx, `UPDATE approvals SET status=$2,decided_at=$3,decided_by=$4 WHERE id=$1`,
 		id, status, now, decidedBy); e != nil {
@@ -183,8 +226,7 @@ func (s *PostgresStore) DecideApproval(ctx context.Context, id, decision string)
 		_, e = tx.Exec(ctx, `UPDATE agent_runs SET status='running',updated_at=$2 WHERE id=$1`,
 			approval.RunID, now)
 	} else {
-		_, e = tx.Exec(ctx, `UPDATE agent_runs SET status='failed',finished_at=$2,updated_at=$2
-			WHERE id=$1`, approval.RunID, now)
+		e = finishApprovalRun(ctx, tx, approval.RunID, correlationID, "approval_rejected", now)
 	}
 	if e != nil {
 		return Approval{}, e

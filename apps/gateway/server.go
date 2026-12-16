@@ -101,6 +101,7 @@ func NewServer(store Store, c Config) *server {
 			respond(w, 200, a)
 		})
 		r.With(requireScope("assistants:write")).Post("/v1/assistants", s.createAssistant)
+		r.With(requireScope("conversations:read")).Get("/v1/conversations", s.listConversations)
 		r.With(requireScope("conversations:write")).Post("/v1/conversations", s.createConversation)
 		r.With(requireScope("conversations:write")).Delete("/v1/conversations/{id}", s.deleteConversation)
 		r.With(requireScope("messages:read"), requireWidgetBinding).Get("/v1/conversations/{id}/messages", s.messages)

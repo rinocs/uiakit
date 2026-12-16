@@ -86,6 +86,15 @@ final class Client
         return $this->request('createConversation', body: $input);
     }
 
+    /** @return list<array<string, mixed>> */
+    public function listConversations(?string $before = null, ?int $limit = null): array
+    {
+        return $this->request('listConversations', query: array_filter([
+            'before' => $before,
+            'limit' => $limit,
+        ], static fn (mixed $value): bool => $value !== null));
+    }
+
     public function deleteConversation(string $conversationId): void
     {
         $this->request('deleteConversation', ['id' => $conversationId]);
@@ -323,6 +332,16 @@ final class Client
         return $this->request('getDocument', ['id' => $id]);
     }
 
+    /** @return list<array<string, mixed>> */
+    public function listDocumentChunks(string $id, ?string $chunkId = null, ?int $limit = null, ?int $offset = null): array
+    {
+        return $this->request('listDocumentChunks', ['id' => $id], query: array_filter([
+            'chunk_id' => $chunkId,
+            'limit' => $limit,
+            'offset' => $offset,
+        ], static fn (mixed $value): bool => $value !== null));
+    }
+
     public function deleteDocument(string $id): void
     {
         $this->request('deleteDocument', ['id' => $id]);
@@ -363,9 +382,9 @@ final class Client
     }
 
     /** @return list<array<string, mixed>> */
-    public function listApprovals(): array
+    public function listApprovals(?string $runId = null): array
     {
-        return $this->request('listApprovals');
+        return $this->request('listApprovals', query: $runId === null ? [] : ['run_id' => $runId]);
     }
 
     /** @return array<string, mixed> */

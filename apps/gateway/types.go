@@ -129,6 +129,7 @@ type KnowledgeBaseStore interface {
 type DocumentStore interface {
 	Documents(context.Context, string) ([]Document, error)
 	Document(context.Context, string) (Document, error)
+	DocumentChunks(context.Context, string, string, int, int) ([]ExportChunk, error)
 	DocumentByHash(context.Context, string, string) (Document, error)
 	CreateDocument(context.Context, Document) (Document, bool, error)
 	DeleteDocument(context.Context, string) (Document, error)
@@ -177,7 +178,7 @@ type ProviderStore interface {
 }
 
 type ApprovalStore interface {
-	Approvals(context.Context) ([]Approval, error)
+	Approvals(context.Context, string) ([]Approval, error)
 	Approval(context.Context, string) (Approval, error)
 	DecideApproval(context.Context, string, string) (Approval, error)
 }
@@ -212,6 +213,7 @@ type Store interface {
 	Assistants(context.Context) ([]Assistant, error)
 	CreateAssistant(context.Context, Assistant) (Assistant, error)
 	CreateConversation(context.Context, string) (string, error)
+	Conversations(context.Context, historyPage) ([]ConversationSummary, error)
 	DeleteConversation(context.Context, string) error
 	RunRetention(context.Context, RetentionPolicy) (RetentionResult, error)
 	Messages(context.Context, string) ([]Message, error)

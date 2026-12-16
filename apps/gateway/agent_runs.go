@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -20,10 +21,22 @@ type agentRunListOptions struct {
 
 func parseAgentRunList(r *http.Request) (agentRunListOptions, bool) {
 	query := r.URL.Query()
-	options := agentRunListOptions{ConversationID: query.Get("conversation_id"), Limit: 200}
+	page, ok := parseHistoryPage(query, 200)
+	options := agentRunListOptions{ConversationID: query.Get("conversation_id"), BeforeTime: page.BeforeTime, BeforeID: page.BeforeID, Limit: page.Limit}
 	if options.ConversationID != "" && !validID(options.ConversationID) {
 		return options, false
 	}
+	return options, ok
+}
+
+type historyPage struct {
+	BeforeTime *time.Time
+	BeforeID   string
+	Limit      int
+}
+
+func parseHistoryPage(query url.Values, defaultLimit int) (historyPage, bool) {
+	options := historyPage{Limit: defaultLimit}
 	if raw := query.Get("before"); raw != "" {
 		timestamp, id, found := strings.Cut(raw, ",")
 		createdAt, err := time.Parse(time.RFC3339Nano, timestamp)

@@ -1,10 +1,67 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
+	"os"
 	"strings"
 	"testing"
 )
+
+func TestPostgresCitedPassageAboveExportLimit(t *testing.T) {
+	databaseURL := os.Getenv("UAI_TEST_DATABASE_URL")
+	if databaseURL == "" {
+		t.Skip("UAI_TEST_DATABASE_URL is not set")
+	}
+	ctx := context.WithValue(context.Background(), principalKey{}, Principal{ID: bootstrapPrincipal, Role: "operator"})
+	store, err := OpenStore(ctx, databaseURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(store.pool.Close)
+	kb, err := store.CreateKnowledgeBase(ctx, "Citation fixture", "", defaultKnowledgeBaseConfig(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if _, err := store.pool.Exec(ctx, "DELETE FROM documents WHERE knowledge_base_id=$1", kb.ID); err != nil {
+			t.Error(err)
+		}
+		if _, err := store.pool.Exec(ctx, "DELETE FROM knowledge_bases WHERE id=$1", kb.ID); err != nil {
+			t.Error(err)
+		}
+	})
+	document, created, err := store.CreateDocument(ctx, Document{
+		KnowledgeBaseID: kb.ID, Filename: "citation.txt", MIMEType: "text/plain",
+		SizeBytes: 1, SHA256: strings.Repeat("a", 64), BlobKey: newID(),
+	})
+	if err != nil || !created {
+		t.Fatalf("create document: %v", err)
+	}
+	if _, err := store.pool.Exec(ctx, `INSERT INTO document_chunks
+		(chunk_id,document_id,document_hash,chunk_index,page,start_offset,end_offset,text,chunk_size,overlap)
+		SELECT lpad(n::text,64,'0'),$1,$2,n-1,1,n-1,n,'x',100,0
+		FROM generate_series(1,$3::integer) AS n`, document.ID, document.SHA256, maxExportChunks+1); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.KnowledgeBaseExport(ctx, kb.ID); !errors.Is(err, ErrExportTooLarge) {
+		t.Fatalf("export: %v", err)
+	}
+	page, err := store.DocumentChunks(ctx, document.ID, "", 1, maxExportChunks)
+	if err != nil || len(page) != 1 || page[0].Start != maxExportChunks {
+		t.Fatalf("last page: %+v, %v", page, err)
+	}
+	chunkID := page[0].ChunkID
+	chunks, err := store.DocumentChunks(ctx, document.ID, chunkID, 1, 0)
+	if err != nil || len(chunks) != 1 || chunks[0] != page[0] {
+		t.Fatalf("citation: %+v, %v", chunks, err)
+	}
+	outsider := context.WithValue(context.Background(), principalKey{}, Principal{ID: "other-reader", Role: "reader"})
+	if _, err := store.DocumentChunks(outsider, document.ID, chunkID, 1, 0); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("other principal: %v", err)
+	}
+}
 
 func TestKnowledgeBaseEmbeddingVersionAndExport(t *testing.T) {
 	store, s, _ := documentSetup(t)

@@ -19,15 +19,19 @@ func (s *memoryStore) initApprovals() {
 	}
 }
 
-func (s *memoryStore) Approvals(_ context.Context) ([]Approval, error) {
+func (s *memoryStore) Approvals(_ context.Context, runID string) ([]Approval, error) {
 	s.approvalMu.Lock()
 	defer s.approvalMu.Unlock()
 	s.initApprovals()
 	now := nowUTC()
 	out := []Approval{}
 	for id, approval := range s.approvals {
+		if runID != "" && runID != approval.RunID {
+			continue
+		}
 		if (approval.Status == "pending" || approval.Status == "approved") && !approval.ExpiresAt.After(now) {
 			approval.Status = "expired"
+			approval.DecidedAt, approval.DecidedBy = nil, nil
 			s.approvals[id] = approval
 		}
 		out = append(out, approval)

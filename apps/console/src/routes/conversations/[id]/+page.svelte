@@ -14,6 +14,9 @@
     <p class="muted small"><code>{data.conversationId}</code></p>
   </div>
   <div class="head-actions">
+    {#if data.principal.scopes.includes('conversations:read')}
+      <a class="button secondary" href="/conversations">Tutte le conversazioni</a>
+    {/if}
     <a class="button secondary" href={`/playground?conversation=${data.conversationId}`}>Apri playground</a>
     {#if data.runs}
       <a class="button secondary" href={`/runs?conversation=${data.conversationId}`}>Tutti i run collegati</a>

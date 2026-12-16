@@ -131,6 +131,13 @@ export interface ConversationInput {
   assistant_id: string;
 }
 
+export interface ConversationSummary {
+  id: string;
+  assistant_id: string;
+  assistant_name: string;
+  created_at: string;
+}
+
 export interface Credential {
   id: string;
   principal_id: string;

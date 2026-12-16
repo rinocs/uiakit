@@ -135,6 +135,19 @@ func (c *Client) CreateConversation(ctx context.Context, input ConversationInput
 	return &out, nil
 }
 
+func (c *Client) ListConversations(ctx context.Context, options ConversationListOptions) ([]ConversationSummary, error) {
+	query := url.Values{}
+	if options.Before != "" {
+		query.Set("before", options.Before)
+	}
+	if options.Limit != 0 {
+		query.Set("limit", strconv.Itoa(options.Limit))
+	}
+	var out []ConversationSummary
+	err := c.doJSON(ctx, "listConversations", nil, query, nil, &out, nil)
+	return out, err
+}
+
 func (c *Client) DeleteConversation(ctx context.Context, conversationID string) error {
 	return c.doJSON(ctx, "deleteConversation", pathID(conversationID), nil, nil, nil, nil)
 }
@@ -406,6 +419,22 @@ func (c *Client) GetDocument(ctx context.Context, id string) (*Document, error) 
 	return &out, nil
 }
 
+func (c *Client) ListDocumentChunks(ctx context.Context, id string, options DocumentChunkListOptions) ([]DocumentChunk, error) {
+	query := url.Values{}
+	if options.ChunkID != "" {
+		query.Set("chunk_id", options.ChunkID)
+	}
+	if options.Limit != 0 {
+		query.Set("limit", strconv.Itoa(options.Limit))
+	}
+	if options.Offset != 0 {
+		query.Set("offset", strconv.Itoa(options.Offset))
+	}
+	var out []DocumentChunk
+	err := c.doJSON(ctx, "listDocumentChunks", pathID(id), query, nil, &out, nil)
+	return out, err
+}
+
 func (c *Client) DeleteDocument(ctx context.Context, id string) error {
 	return c.doJSON(ctx, "deleteDocument", pathID(id), nil, nil, nil, nil)
 }
@@ -465,8 +494,19 @@ func (c *Client) CancelAgentRun(ctx context.Context, id string) (*AgentRun, erro
 }
 
 func (c *Client) ListApprovals(ctx context.Context) ([]Approval, error) {
+	return c.listApprovals(ctx, nil)
+}
+
+func (c *Client) ListApprovalsForRun(ctx context.Context, id string) ([]Approval, error) {
+	if strings.TrimSpace(id) == "" {
+		return nil, &ValidationError{Message: "run ID is required"}
+	}
+	return c.listApprovals(ctx, url.Values{"run_id": {id}})
+}
+
+func (c *Client) listApprovals(ctx context.Context, query url.Values) ([]Approval, error) {
 	var out []Approval
-	if err := c.doJSON(ctx, "listApprovals", nil, nil, nil, &out, nil); err != nil {
+	if err := c.doJSON(ctx, "listApprovals", nil, query, nil, &out, nil); err != nil {
 		return nil, err
 	}
 	return out, nil

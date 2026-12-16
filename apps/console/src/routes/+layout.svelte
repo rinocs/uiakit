@@ -7,6 +7,7 @@
     { label: 'Workspace', links: [
       { href: '/', label: 'Dashboard', icon: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z' },
       { href: '/playground', label: 'Playground', icon: 'm8 5 11 7-11 7z' },
+      { href: '/conversations', label: 'Conversazioni', icon: 'M4 5h16v12H9l-5 4z M8 9h8 M8 13h5', scope: 'conversations:read' },
     ] },
     { label: 'Configurazione', links: [
       { href: '/assistants', label: 'Assistenti', icon: 'M5 8h14v12H5z M9 12v2 M15 12v2 M9 17h6 M12 4v4 M10 4h4' },
@@ -37,7 +38,7 @@
         {#each groups as group}
           <div class="nav-group">
             <p class="nav-label">{group.label}</p>
-            {#each group.links as link}
+            {#each group.links.filter((link) => !link.scope || data.principal?.scopes.includes(link.scope)) as link}
               {@const active = link.href === '/' ? $page.url.pathname === '/' : $page.url.pathname.startsWith(link.href)}
               <a class:active href={link.href} aria-current={active ? 'page' : undefined}>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d={link.icon} /></svg>{link.label}

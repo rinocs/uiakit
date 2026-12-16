@@ -12,8 +12,10 @@ BASE, KEY = os.environ['UAI_TEST_URL'], os.environ['UAI_TEST_KEY']
 STATE = Path(sys.argv[2])
 
 
-def request(path, body=None, method=None, key=KEY):
+def request(path, body=None, method=None, key=KEY, idem=None):
     headers = {'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json'}
+    if idem:
+        headers['Idempotency-Key'] = idem
     req = Request(BASE + path, data=json.dumps(body).encode() if body is not None else None,
                   headers=headers, method=method)
     try:
@@ -45,7 +47,12 @@ else:
 
     status, raw = request('/v1/approvals')
     assert status == 200, (status, raw)
+    assert len(json.loads(raw)) == 200 and all(item['id'] != approval for item in json.loads(raw)), raw
+    status, raw = request('/v1/approvals?run_id=' + run)
+    assert status == 200, (status, raw)
     entries = json.loads(raw)
+    assert all(item['run_id'] == run for item in entries), entries
+    assert request('/v1/approvals?run_id=invalid')[0] == 422
     assert any(item['id'] == approval and item['run_id'] == run for item in entries), entries
     item = next(item for item in entries if item['id'] == approval)
     assert item['status'] == 'pending' and item['tool_version'] == '1.0.0'
@@ -73,11 +80,28 @@ else:
     assert status == 409, (status, raw)
     status, raw = request('/v1/approvals/' + expired)
     assert status == 200 and json.loads(raw)['status'] == 'expired', raw
+    status, raw = request('/v1/agent-runs/' + expired_run)
+    assert status == 200 and json.loads(raw)['status'] == 'failed', raw
+
+    status, raw = request('/v1/approvals?run_id=' + rejected_run)
+    assert status == 200, raw
+    stale = next(item for item in json.loads(raw) if item['tool_id'] == 'example.expired')
+    assert stale['status'] == 'expired' and not stale.get('decided_at') and not stale.get('decided_by'), stale
+    status, raw = request('/v1/agent-runs/' + rejected_run)
+    assert status == 200 and json.loads(raw)['status'] == 'waiting_approval', raw
 
     status, raw = request('/v1/approvals/' + rejected + '/reject', method='POST')
     assert status == 200 and json.loads(raw)['status'] == 'rejected', (status, raw)
     status, raw = request('/v1/agent-runs/' + rejected_run)
     assert status == 200 and json.loads(raw)['status'] == 'failed', raw
+
+    for index, code in ((1, 'approval_expired'), (2, 'approval_rejected')):
+        path = '/v1/conversations/' + state['conversations'][index] + '/messages'
+        status, stream = request(path, {'content': 'approval'}, idem=f'approval-e2e-{index + 1}')
+        events = [json.loads(line[6:]) for line in stream.splitlines() if line.startswith('data: ')]
+        assert status == 200 and events[-1]['event_type'] == 'agent.failed', (status, stream)
+        assert events[-1]['payload']['code'] == code, events
+        assert request(path, {'content': 'approval'}, idem=f'approval-e2e-{index + 1}') == (200, stream)
 
     status, raw = request('/v1/audit-events?run_id=' + run)
     assert status == 200, (status, raw)
@@ -91,6 +115,7 @@ else:
     assert status == 201, (status, raw)
     reader_key = json.loads(raw)['api_key']
     assert request('/v1/approvals', key=reader_key)[0] == 200
+    assert request('/v1/approvals?run_id=' + run, key=reader_key)[0] == 200
     assert request('/v1/approvals/' + approval + '/approve', method='POST', key=reader_key)[0] == 403
     assert request('/v1/audit-events', key=reader_key)[0] == 403
     print('Approval decision, scope, expiry, rejection, audit and run resume: passed')

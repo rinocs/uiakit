@@ -46,7 +46,15 @@ test('creates a document assistant and opens the cited source', async ({ page, c
   await page.reload();
   await expect(page.getByRole('link', { name: /Fonte/ })).toHaveAttribute('href', new RegExp(`/knowledge-bases/${knowledgeBase}/documents/`));
   await page.getByRole('link', { name: 'Cronologia' }).click();
+  await expect(page).toHaveURL(/\/conversations\/[^/?]+$/);
   await expect(page.getByRole('link', { name: /Fonte/ })).toHaveAttribute('href', new RegExp(`/knowledge-bases/${knowledgeBase}/documents/`));
+  const conversation = new URL(page.url()).pathname;
+  await page.getByRole('link', { name: 'Tutte le conversazioni' }).click();
+  await expect(page.getByRole('heading', { name: 'Conversazioni' })).toBeVisible();
+  const recordedConversation = page.getByRole('link', { name: /Assistente manuali/ });
+  await expect(recordedConversation).toHaveAttribute('href', conversation);
+  await recordedConversation.click();
+  await expect(page.getByRole('link', { name: /Fonte/ })).toBeVisible();
 });
 
 test('requires write scopes and rebuilds an incompatible index', async ({ page, context }) => {

@@ -167,6 +167,8 @@ Start with:
   troubleshooting.
 - **[Examples](docs/examples.md)** — copy-paste API, RAG, tools, widget, SDK and
   operations examples.
+- **[Weather agent and plugin](examples/weatheragent/README.md)** — create a trusted
+  Python plugin, install it in a runtime image and give an assistant its tool.
 - **[Configuration reference](docs/configuration.md)** — environment variables,
   profiles and secret handling.
 
@@ -252,7 +254,8 @@ tests/            unit, contract, security, performance and E2E suites
 
 ## Supported feature limits
 
-The model-driven agent loop currently executes read-only builtin/HTTP tools.
+The model-driven agent loop currently executes read-only builtin, HTTP connector
+and host-approved isolated HTTP plugin tools.
 Approvals and durable write execution exist separately; automatic approval/resume
 is not a complete agent workflow. Skills and semantic memory are not selectable;
 MCP is not implemented. Plugins require host approval and installation at build

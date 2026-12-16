@@ -7,7 +7,11 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5"
 )
+
+const exportChunkColumns = `c.chunk_id,c.document_id::text,c.document_hash,
+	c.document_version,c.page,c.start_offset,c.end_offset,c.text,c.chunk_size,c.overlap`
 
 const (
 	maxExportChunks = 2000
@@ -74,8 +78,7 @@ func (s *PostgresStore) KnowledgeBaseExport(ctx context.Context, id string) (Kno
 	for i := range documents {
 		documents[i].BlobKey = ""
 	}
-	rows, e := s.pool.Query(ctx, `SELECT c.chunk_id,c.document_id::text,c.document_hash,
-		c.document_version,c.page,c.start_offset,c.end_offset,c.text,c.chunk_size,c.overlap
+	rows, e := s.pool.Query(ctx, `SELECT `+exportChunkColumns+`
 		FROM document_chunks c JOIN documents d ON d.id=c.document_id
 		WHERE d.knowledge_base_id=$1
 		ORDER BY c.document_id,c.chunk_index LIMIT $2`, id, maxExportChunks+1)
@@ -83,16 +86,8 @@ func (s *PostgresStore) KnowledgeBaseExport(ctx context.Context, id string) (Kno
 		return KnowledgeBaseExport{}, e
 	}
 	defer rows.Close()
-	chunks := []ExportChunk{}
-	for rows.Next() {
-		var c ExportChunk
-		if e = rows.Scan(&c.ChunkID, &c.DocumentID, &c.DocumentHash, &c.DocumentVersion,
-			&c.Page, &c.Start, &c.End, &c.Text, &c.ChunkSize, &c.Overlap); e != nil {
-			return KnowledgeBaseExport{}, e
-		}
-		chunks = append(chunks, c)
-	}
-	if e = rows.Err(); e != nil {
+	chunks, e := collectExportChunks(rows)
+	if e != nil {
 		return KnowledgeBaseExport{}, e
 	}
 	if len(chunks) > maxExportChunks {
@@ -100,4 +95,17 @@ func (s *PostgresStore) KnowledgeBaseExport(ctx context.Context, id string) (Kno
 	}
 	return KnowledgeBaseExport{KnowledgeBase: kb, Versions: versions, Documents: documents,
 		Chunks: chunks, ExportedAt: nowUTC()}, nil
+}
+
+func collectExportChunks(rows pgx.Rows) ([]ExportChunk, error) {
+	chunks := []ExportChunk{}
+	for rows.Next() {
+		var c ExportChunk
+		if e := rows.Scan(&c.ChunkID, &c.DocumentID, &c.DocumentHash, &c.DocumentVersion,
+			&c.Page, &c.Start, &c.End, &c.Text, &c.ChunkSize, &c.Overlap); e != nil {
+			return nil, e
+		}
+		chunks = append(chunks, c)
+	}
+	return chunks, rows.Err()
 }

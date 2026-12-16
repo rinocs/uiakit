@@ -14,12 +14,13 @@ from .telemetry import TelemetryMiddleware
 from uai_core.output import OutputMode
 from uai_core.telemetry import get_telemetry
 from starlette.background import BackgroundTask
-from pydantic import JsonValue
+from pydantic import BaseModel, JsonValue
 from uai_core.builtin.directives import install_builtin_directives
 from uai_core.builtin.directives.rag_retrieval import RAGRetrievalDirective
 from uai_core.builtin.directives.tool_policy import ToolPolicyDirective
 from uai_core.retrieval import Retriever
 from uai_core.storage import BlobNotFound, BlobStore, BlobStoreError
+from uai_plugin_sdk import Plugin
 from .plugin_manager import PluginConfiguration, PluginManager, PluginToolExecutor
 from .storage import S3BlobStore, filesystem_from_env
 from .rag.retriever import retriever_from_env
@@ -412,7 +413,8 @@ def create_app(api_key: str, provider: ModelProvider, *, max_output_chars: int =
 
 def from_env(*, directive_registry: DirectiveRegistry | None = None,
              hook_registry: HookRegistry | None = None,
-             tool_registry: ToolRegistry | None = None) -> FastAPI:
+             tool_registry: ToolRegistry | None = None,
+             additional_plugins: tuple[tuple[Plugin, type[BaseModel]], ...] = ()) -> FastAPI:
     from uai_plugin_hello import HelloPlugin, HelloConfig
     model = os.environ['MODEL_NAME']
     internal_key = secret_from_env('INTERNAL_API_KEY', required=True)
@@ -444,7 +446,7 @@ def from_env(*, directive_registry: DirectiveRegistry | None = None,
     retriever = retriever_from_env()
     allowed_connectors = frozenset(item.strip() for item in os.environ.get('TOOL_ALLOWED_CONNECTORS', '').split(',')
                                     if item.strip())
-    approved_plugins = [(HelloPlugin(), HelloConfig)]
+    approved_plugins = [(HelloPlugin(), HelloConfig), *additional_plugins]
     isolated = isolated_plugin_from_env(allowed_connectors, egress=egress)
     if isolated is not None:
         approved_plugins.append((isolated, IsolatedConfig))

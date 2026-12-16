@@ -107,6 +107,9 @@ func (*memoryStore) CreateAssistant(_ context.Context, a Assistant) (Assistant, 
 func (*memoryStore) CreateConversation(context.Context, string) (string, error) {
 	return "00000000-0000-4000-8000-000000000002", nil
 }
+func (*memoryStore) Conversations(context.Context, historyPage) ([]ConversationSummary, error) {
+	return []ConversationSummary{}, nil
+}
 func (*memoryStore) Messages(context.Context, string) ([]Message, error) { return []Message{}, nil }
 func (s *memoryStore) Start(_ context.Context, id, key, content string) (Run, error) {
 	s.calls++
@@ -357,6 +360,9 @@ func (*memoryStore) Documents(context.Context, string) ([]Document, error) {
 }
 func (*memoryStore) Document(context.Context, string) (Document, error) {
 	return Document{}, ErrNotFound
+}
+func (*memoryStore) DocumentChunks(context.Context, string, string, int, int) ([]ExportChunk, error) {
+	return nil, ErrNotFound
 }
 func (*memoryStore) DocumentByHash(context.Context, string, string) (Document, error) {
 	return Document{}, ErrNotFound

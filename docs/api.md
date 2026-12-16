@@ -18,12 +18,12 @@ Content-Type: application/json
 | Health/identity | `GET /v1/health`, `GET /v1/me` |
 | Assistants | `GET/POST /v1/assistants`, `GET/PATCH /v1/assistants/{id}`, `GET /v1/assistants/{id}/versions` |
 | Models | `GET /v1/models` |
-| Conversations | `POST /v1/conversations`, `DELETE /v1/conversations/{id}` |
+| Conversations | `GET/POST /v1/conversations`, `DELETE /v1/conversations/{id}` |
 | Messages/SSE | `GET/POST /v1/conversations/{id}/messages` |
 | Runs | `GET /v1/agent-runs`, `GET /v1/agent-runs/{id}`, `POST /v1/agent-runs/{id}/cancel` |
 | Credentials | `GET/POST /v1/credentials`, `POST /v1/credentials/{id}/rotate`, `POST /v1/credentials/{id}/revoke` |
 | Knowledge bases | `GET/POST /v1/knowledge-bases`, `GET/PATCH/DELETE /v1/knowledge-bases/{id}`, versions, export |
-| Documents/jobs | `GET/POST /v1/documents`, `GET/DELETE /v1/documents/{id}`, job status/cancel |
+| Documents/jobs | `GET/POST /v1/documents`, `GET/DELETE /v1/documents/{id}`, `GET /v1/documents/{id}/chunks`, job status/cancel |
 | Tools | `GET /v1/tools` |
 | Approvals | `GET /v1/approvals`, `GET /v1/approvals/{id}`, approve/reject |
 | Plugins | `GET /v1/plugins`, `PUT/DELETE /v1/plugins/{id}`, health |
@@ -32,6 +32,15 @@ Content-Type: application/json
 
 The OpenAPI file is authoritative for request/response schemas and required
 headers. The TypeScript, Go and PHP SDKs are checked against the same contract.
+
+`GET /v1/conversations` requires `conversations:read`. It returns conversation
+metadata and assistant names for the owner, or all conversations for an administrator.
+Use `limit` (1–200) and send the last row’s `created_at` and `id`, joined by a
+comma, as `before` to continue. Reading the messages still requires `messages:read`.
+
+`GET /v1/documents/{id}/chunks` requires `documents:read` and `knowledge-bases:read`
+on an authorized document. Use `chunk_id` to retrieve a citation directly or
+`limit` (1–100) and `offset` to browse the document in bounded pages.
 
 ## Creating an assistant
 

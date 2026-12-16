@@ -25,6 +25,7 @@ export const operations = {
     path: '/v1/assistants/{id}/versions',
   },
   createConversation: { method: 'POST', path: '/v1/conversations' },
+  listConversations: { method: 'GET', path: '/v1/conversations' },
   deleteConversation: {
     method: 'DELETE',
     path: '/v1/conversations/{id}',
@@ -87,6 +88,7 @@ export const operations = {
   listDocuments: { method: 'GET', path: '/v1/documents' },
   uploadDocument: { method: 'POST', path: '/v1/documents' },
   getDocument: { method: 'GET', path: '/v1/documents/{id}' },
+  listDocumentChunks: { method: 'GET', path: '/v1/documents/{id}/chunks' },
   deleteDocument: { method: 'DELETE', path: '/v1/documents/{id}' },
   getDocumentJob: { method: 'GET', path: '/v1/documents/{id}/job' },
   cancelDocumentJob: {

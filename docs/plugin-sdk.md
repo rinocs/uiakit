@@ -50,8 +50,8 @@ apply namespace/capability, atomic logging, config validation,
 enable/disable, lease and administrative surface. Imports remain prohibited
 arbitrary from manifest, hot reload and code installation via API. The profile
 Both agent profiles reject non-empty assistant.skills because public skill selection
-is not integrated yet. Isolated tools can execute through the host executor, but
-the model loop currently selects only builtin/HTTP tools. A valid manifest does not declare an active plugin.
+is not integrated yet. The model loop can select authorized read-only builtin,
+HTTP connector and isolated HTTP plugin tools. Activation is an administrative action.
 
 Lifecycle, reconciliation and verification matrix: [runtime-lifecycle.md](runtime-lifecycle.md).
 Public API, revisions and limits: [plugins.md](plugins.md).
@@ -83,6 +83,8 @@ runtime policy/guards, not in a promise to neutralize every instruction.
 
 ## Examples
 
+- Runnable tool plugin and assistant: [Weather agent and trusted plugin](examples.md#weather-agent-and-trusted-plugin).
+- Plugin in a separate process: [Isolated HTTP plugin](examples.md#isolated-http-plugin).
 - Manifest, resolver and registrar: `packages/plugin-sdk/README.md`.
 - Installed directive and selection for assistant: [plugins.md](plugins.md) e
   [`plugins/examples/hello`](`plugins/examples/hello`).

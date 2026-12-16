@@ -150,6 +150,11 @@ INSERT INTO approvals(id,run_id,tool_id,tool_version,arguments_digest,policy_dig
  VALUES ('$approval_id_3','$approval_run_3','example.write','1.0.0',repeat('a',64),repeat('b',64),'{"assistant":{"version":1},"tool":{"id":"example.write"}}'::jsonb,'bootstrap-operator','pending',now(),now()+interval '10 minutes');
 INSERT INTO approvals(id,run_id,tool_id,tool_version,arguments_digest,policy_digest,policy_snapshot,requested_by,status,created_at,expires_at,decided_at,decided_by)
  VALUES ('$mutation_approval','$approval_run_1','example.write','1.0.0','88e6a2f04974d62032840187527896fbe6e46f7ef4b5c1e7ac54c090e409fe14',repeat('c',64),'{}'::jsonb,'bootstrap-operator','approved',now(),now()+interval '10 minutes',now(),'bootstrap-operator');
+INSERT INTO approvals(id,run_id,tool_id,tool_version,arguments_digest,policy_digest,policy_snapshot,requested_by,status,created_at,expires_at,decided_at,decided_by)
+ VALUES (gen_random_uuid(),'$approval_run_3','example.expired','1.0.0',repeat('e',64),repeat('f',64),'{}'::jsonb,'bootstrap-operator','approved',now()-interval '10 minutes',now()-interval '1 minute',now()-interval '5 minutes','bootstrap-operator');
+INSERT INTO approvals(id,run_id,tool_id,tool_version,arguments_digest,policy_digest,policy_snapshot,requested_by,status,created_at,expires_at,decided_at,decided_by)
+ SELECT gen_random_uuid(),'$approval_run_2','example.repeat','1.0.0',lpad(n::text,64,'0'),repeat('b',64),'{}'::jsonb,'bootstrap-operator','rejected',now()+interval '1 second',now()+interval '10 minutes',now()+interval '1 second','bootstrap-operator'
+ FROM generate_series(1,201) AS n;
 SQL
 python3 tests/e2e/check_approvals.py decide "$task_tmp/approvals.json"
 python3 tests/e2e/check_tool_executions.py "$task_tmp/approvals.json"
@@ -228,6 +233,7 @@ PY
 python3 tests/e2e/check.py restarted "$task_tmp/state"
 
 python3 tests/e2e/check_plugin_admin.py restarted "$task_tmp/plugin-state.json"
+"${compose[@]}" exec -T -e UAI_TEST_URL=http://gateway:8080 -e UAI_TEST_KEY="$UAI_TEST_KEY" runtime python /app/uai_e2e_agents.py isolated
 
 export UAI_TEST_PROJECT="$task_project"
 export UAI_TEST_ENVFILE="$task_tmp/env"

@@ -68,8 +68,13 @@ class Handler(BaseHTTPRequestHandler):
                 {'choices': [{'delta': {}, 'finish_reason': 'stop'}]},
                 {'choices': [], 'usage': {'prompt_tokens': 5, 'completion_tokens': 4, 'total_tokens': 9}},
             ]
-        elif content in ('__e2e_tool_read__', '__e2e_tool_unauthorized__', '__e2e_tool_storm__'):
-            if content == '__e2e_tool_unauthorized__':
+        elif content in ('__e2e_tool_read__', '__e2e_tool_unauthorized__', '__e2e_tool_storm__', '__e2e_tool_isolated__'):
+            if content == '__e2e_tool_isolated__':
+                assert 'org.uai.isolated.echo' in {tool['function']['name'] for tool in body['tools']}
+                calls = [{'index': 0, 'id': 'call-isolated', 'type': 'function',
+                          'function': {'name': 'org.uai.isolated.echo',
+                                       'arguments': '{"text":"hello isolated"}'}}]
+            elif content == '__e2e_tool_unauthorized__':
                 calls = [{'index': 0, 'id': 'call-unauthorized', 'type': 'function',
                           'function': {'name': 'mocktool.write',
                                        'arguments': '{"value":"forbidden"}'}}]

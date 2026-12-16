@@ -75,6 +75,7 @@ const chunks = [{
   document_hash: legacyDocument.sha256, document_version: 1, page: 1, start: 0, end: 25, text: 'Documento precedente.',
 }];
 const documentConversations = new Map();
+const conversations = new Map();
 const tools = [
   {
     id: 'example.lookup',
@@ -303,7 +304,7 @@ function principal(key) {
         'assistants:read', 'assistants:write', 'models:read',
         'knowledge-bases:read', 'knowledge-bases:write',
         'documents:read', 'documents:write',
-        'conversations:write', 'messages:read', 'messages:write',
+        'conversations:read', 'conversations:write', 'messages:read', 'messages:write',
         'tools:read', 'plugins:read', 'plugins:write',
         'approvals:read', 'approvals:write',
         'audit:read', 'credentials:read', 'credentials:write',
@@ -316,7 +317,7 @@ function principal(key) {
     return {
       principal_id: 'reader-1',
       role: 'reader',
-      scopes: ['assistants:read', 'models:read', 'knowledge-bases:read', 'documents:read'],
+      scopes: ['assistants:read', 'models:read', 'knowledge-bases:read', 'documents:read', 'conversations:read', 'messages:read'],
     };
   }
   if (key === 'widget-key') {
@@ -489,7 +490,10 @@ const server = createServer(async (request, response) => {
   if (kbMatch) {
     const kb = visibleKB(actor, kbMatch[1]);
     if (!kb) return send(response, 404, { error: 'not_found' });
-    if (kbMatch[2] === '/export' && request.method === 'GET') return send(response, 200, exportFor(kb));
+    if (kbMatch[2] === '/export' && request.method === 'GET') {
+      if (kb.name === 'Manuali prodotto') return send(response, 413, { error: 'export_too_large' });
+      return send(response, 200, exportFor(kb));
+    }
     if (kbMatch[2] === '/versions' && request.method === 'GET') {
       const list = versions.get(kb.id);
       const next = list[0];
@@ -547,12 +551,29 @@ const server = createServer(async (request, response) => {
     }
   }
 
+  if (request.method === 'GET' && url.pathname === '/v1/conversations') {
+    if (!actor.scopes.includes('conversations:read')) return send(response, 403, { error: 'forbidden' });
+    const [beforeTime, beforeId] = (url.searchParams.get('before') ?? '').split(',');
+    const limit = Number(url.searchParams.get('limit') ?? 50);
+    const list = [...conversations.values()]
+      .filter(({ owner }) => actor.role === 'admin' || owner === actor.principal_id)
+      .filter(({ created_at, id }) => !beforeTime || created_at < beforeTime || (created_at === beforeTime && id > beforeId))
+      .sort((a, b) => b.created_at.localeCompare(a.created_at) || a.id.localeCompare(b.id))
+      .slice(0, limit)
+      .map(({ owner, ...conversation }) => conversation);
+    return send(response, 200, list);
+  }
+
   if (request.method === 'POST' && url.pathname === '/v1/conversations') {
     const input = await body(request);
     const documentAssistant = input.assistant_id === assistant.id && assistant.directives.includes('builtin.rag');
     const id = documentAssistant ? randomUUID() : '00000000-0000-4000-8000-0000000000c9';
     if (documentAssistant) documentConversations.set(id, assistant.knowledge_base_ids);
     liveMessages.set(id, []);
+    conversations.set(id, {
+      id, assistant_id: input.assistant_id, assistant_name: assistant.name,
+      created_at: new Date().toISOString(), owner: actor.principal_id,
+    });
     return send(response, 201, { id, assistant_id: input.assistant_id });
   }
 
@@ -564,6 +585,11 @@ const server = createServer(async (request, response) => {
     const conversationId = conversationMatch[1];
     const input = await body(request);
     const key = request.headers['idempotency-key'] || 'live-key';
+    if (conversationId.endsWith('c4')) {
+      sseHeaders(response, '00000000-0000-4000-8000-000000000102');
+      response.end();
+      return;
+    }
     const runId = '00000000-0000-4000-8000-000000000199';
     sseHeaders(response, runId);
     function complete(eventId, payload) {
@@ -764,13 +790,21 @@ const server = createServer(async (request, response) => {
     return send(response, 201, document);
   }
 
-  const documentMatch = url.pathname.match(/^\/v1\/documents\/([^/]+)(\/job(?:\/cancel)?)?$/);
+  const documentMatch = url.pathname.match(/^\/v1\/documents\/([^/]+)(\/chunks|\/job(?:\/cancel)?)?$/);
   if (documentMatch) {
     const document = documents.find((item) => item.id === documentMatch[1]);
     if (!document || !visibleKB(actor, document.knowledge_base_id)) {
       return send(response, 404, { error: 'not_found' });
     }
     if (!documentMatch[2] && request.method === 'GET') return send(response, 200, document);
+    if (documentMatch[2] === '/chunks' && request.method === 'GET') {
+      const chunkId = url.searchParams.get('chunk_id');
+      const offset = Number(url.searchParams.get('offset') ?? 0);
+      const limit = Number(url.searchParams.get('limit') ?? 50);
+      return send(response, 200, chunks
+        .filter((chunk) => chunk.document_id === document.id && (!chunkId || chunk.chunk_id === chunkId))
+        .slice(offset, offset + limit));
+    }
     if (!documentMatch[2] && request.method === 'DELETE') {
       if (actor.role === 'reader') return send(response, 403, { error: 'forbidden' });
       documents.splice(documents.indexOf(document), 1);
@@ -833,7 +867,8 @@ const server = createServer(async (request, response) => {
 
   if (request.method === 'GET' && url.pathname === '/v1/approvals') {
     if (actor.role === 'reader') return send(response, 403, { error: 'forbidden' });
-    return send(response, 200, approvals);
+    const runId = url.searchParams.get('run_id');
+    return send(response, 200, approvals.filter((item) => !runId || item.run_id === runId));
   }
 
   const approvalMatch = url.pathname.match(/^\/v1\/approvals\/([^/]+)(\/(?:approve|reject))?$/);

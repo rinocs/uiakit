@@ -2,6 +2,7 @@
 import json
 import os
 from urllib.error import HTTPError
+from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 BASE, ADMIN = os.environ['UAI_TEST_URL'], os.environ['UAI_TEST_KEY']
@@ -79,6 +80,18 @@ assistant = json.loads(raw)
 status, _, raw = request('/v1/conversations', {'assistant_id': assistant['id']}, key=owner)
 assert status == 201, (status, raw)
 conversation = json.loads(raw)['id']
+status, _, raw = request('/v1/conversations', {'assistant_id': assistant['id']}, key=owner)
+assert status == 201, (status, raw)
+newer_conversation = json.loads(raw)['id']
+status, _, raw = request('/v1/conversations?limit=1', key=owner)
+page = json.loads(raw)
+assert status == 200 and len(page) == 1 and page[0]['id'] == newer_conversation, (status, raw)
+assert page[0]['assistant_name'] == 'KB assistant'
+before = page[0]['created_at'] + ',' + page[0]['id']
+status, _, raw = request('/v1/conversations?' + urlencode({'before': before, 'limit': 1}), key=owner)
+assert status == 200 and [item['id'] for item in json.loads(raw)] == [conversation], (status, raw)
+status, _, raw = request('/v1/conversations', key=other)
+assert status == 200 and json.loads(raw) == [], (status, raw)
 req = Request(BASE + '/v1/conversations/' + conversation + '/messages',
               data=json.dumps({'content': 'KB context'}).encode(),
               headers={'Authorization': 'Bearer ' + owner, 'Content-Type': 'application/json',

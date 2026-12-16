@@ -14,6 +14,7 @@
     status?: 'streaming' | 'completed' | 'failed' | 'cancelled' | 'incomplete' | 'waiting';
     error?: string;
     citations?: Citation[];
+    approvalRunId?: string;
   }
 
   let { conversationId, initialMessages = [] }: Props = $props();
@@ -29,7 +30,6 @@
   let sending = $state(false);
   let status = $state('');
   let runId = $state('');
-  let waitingApproval = $state(false);
   let usage = $state<Record<string, number> | null>(null);
   let lastRequest = $state<{ content: string; key: string; assistantIndex: number } | null>(null);
   let controller: AbortController | undefined;
@@ -48,7 +48,6 @@
     const assistant = messages[assistantIndex]!;
     sending = true;
     runId = '';
-    waitingApproval = false;
     usage = null;
     status = 'Sto rispondendo…';
     controller = new AbortController();
@@ -98,7 +97,10 @@
           terminal = true;
         } else if (event.event_type === 'agent.failed') {
           assistant.status = 'failed';
-          assistant.error = `Errore del modello (${event.payload.code}).`;
+          const code = event.payload.code;
+          if (code === 'approval_rejected') assistant.error = 'Approvazione rifiutata.';
+          else if (code === 'approval_expired') assistant.error = 'Approvazione scaduta.';
+          else assistant.error = `Errore di esecuzione (${code}).`;
           terminal = true;
         } else if (event.event_type === 'agent.cancelled') {
           assistant.status = 'cancelled';
@@ -150,8 +152,8 @@
       if (!response.ok) return;
       const run = (await response.json()) as { status?: string };
       if (run.status === 'waiting_approval') {
-        waitingApproval = true;
         assistant.status = 'waiting';
+        assistant.approvalRunId = runId;
         assistant.error = 'In attesa di approvazione umana.';
         status = assistant.error;
       }
@@ -201,8 +203,8 @@
               {message.error}
             </div>
           {/if}
-          {#if message.status === 'waiting'}
-            <a href="/approvals">Apri approvazioni</a>
+          {#if message.approvalRunId}
+            <a href={`/runs/${message.approvalRunId}#approvals`}>Apri le approvazioni di questo run</a>
           {/if}
         {/if}
       </article>
@@ -241,8 +243,5 @@
     <button class="secondary" type="button" onclick={retry} disabled={sending}>
       Riprova con la stessa richiesta
     </button>
-  {/if}
-  {#if waitingApproval}
-    <p class="notice">Il run è in attesa di approvazione. Apri la pagina Approvazioni per decidere.</p>
   {/if}
 </div>
