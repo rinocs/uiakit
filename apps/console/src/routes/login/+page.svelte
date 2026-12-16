@@ -8,11 +8,15 @@
 
 <section class="auth-card">
   <h1>Accedi</h1>
-  <p class="muted">
-    La key viene usata solo dal server SvelteKit e conservata in memoria di
-    sessione; non viene inviata al browser né inclusa nel bundle.
-  </p>
-  <form method="POST">
+  <form method="POST" aria-label="Accesso con email e password">
+    <input type="hidden" name="method" value="account" />
+    <label for="email">Email</label>
+    <input id="email" name="email" type="email" autocomplete="username" required />
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" required />
+    <button type="submit">Entra con il tuo account</button>
+  </form>
+  <form method="POST" aria-label="Accesso con chiave API">
     <label for="apiKey">API key</label>
     <input
       id="apiKey"
@@ -21,10 +25,9 @@
       autocomplete="current-password"
       required
     />
-    <button type="submit">Accedi</button>
-    {#if form?.error}
-      <p class="error" role="alert">{form.error}</p>
-    {/if}
+    <button type="submit" class="secondary">Accedi con chiave API</button>
   </form>
-  <p class="hint">Sono ammessi ruoli admin, operator e reader. I token widget sono esclusi.</p>
+  {#if form?.error}
+    <p class="error" role="alert">{form.error}</p>
+  {/if}
 </section>

@@ -6,7 +6,7 @@ export function gatewayUrl(): string {
   return (env.UAI_GATEWAY_URL || 'http://gateway:8080').replace(/\/+$/, '');
 }
 
-export function clientFor(apiKey: string): UniversalAIKit {
+export function clientFor(apiKey: string | null): UniversalAIKit {
   return new UniversalAIKit({ baseUrl: gatewayUrl(), apiKey });
 }
 

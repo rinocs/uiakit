@@ -195,6 +195,7 @@ type ToolExecutionStore interface {
 
 type Store interface {
 	CredentialStore
+	UserStore
 	WidgetTokenStore
 	PluginStore
 	KnowledgeBaseStore

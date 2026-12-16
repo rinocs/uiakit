@@ -12,6 +12,11 @@ export interface Operation {
 export const operations = {
   health: { method: 'GET', path: '/v1/health' },
   me: { method: 'GET', path: '/v1/me' },
+  login: { method: 'POST', path: '/v1/auth/login' },
+  logout: { method: 'POST', path: '/v1/auth/logout' },
+  listUsers: { method: 'GET', path: '/v1/users' },
+  createUser: { method: 'POST', path: '/v1/users' },
+  updateUser: { method: 'PATCH', path: '/v1/users/{id}' },
   listAssistants: { method: 'GET', path: '/v1/assistants' },
   createAssistant: { method: 'POST', path: '/v1/assistants' },
   getAssistant: { method: 'GET', path: '/v1/assistants/{id}' },

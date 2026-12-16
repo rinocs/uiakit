@@ -1,4 +1,5 @@
 <script lang="ts">
+  import OverflowRegion from '$lib/OverflowRegion.svelte';
   let { data, form } = $props();
   let run = $derived(data.run);
   let cancellable = $derived(['queued', 'running', 'waiting_approval'].includes(run.status));
@@ -38,7 +39,7 @@
       <dl class="details">
         <dt>Status</dt>
         <dd>
-          <span class:ok={run.status === 'completed'} class:bad={['failed', 'cancelled'].includes(run.status)} class="badge">
+          <span class:ok={run.status === 'completed'} class:bad={run.status === 'failed'} class:attention={run.status === 'waiting_approval'} class="badge">
             {run.status}
           </span>
         </dd>
@@ -96,7 +97,9 @@
               {new Date(event.created_at).toLocaleString('it-IT')}
               {#if event.target_type}· {event.target_type}{/if}
             </div>
-            <pre class="json">{JSON.stringify(event.details ?? {}, null, 2)}</pre>
+            <OverflowRegion label="Dettagli evento" code>
+              <pre class="json">{JSON.stringify(event.details ?? {}, null, 2)}</pre>
+            </OverflowRegion>
           </li>
         {/each}
       </ul>

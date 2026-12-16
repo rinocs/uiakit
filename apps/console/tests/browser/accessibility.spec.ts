@@ -81,3 +81,44 @@ test('native login works without an injected Origin header', async ({ browser },
     await context.close();
   }
 });
+
+test('mobile navigation remains reachable and closes on selection or Escape', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await login(page);
+  const menu = page.getByRole('button', { name: 'Menu', exact: true });
+  const navigation = page.getByRole('navigation', { name: 'Sezioni della console' });
+  await expect(menu).toHaveAttribute('aria-expanded', 'false');
+  await expect(navigation).toHaveCount(0);
+
+  await menu.focus();
+  await page.keyboard.press('Enter');
+  await expect(navigation).toBeVisible();
+  await navigation.getByRole('link', { name: 'Modelli', exact: true }).focus();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeFocused();
+  await expect(menu).toHaveAttribute('aria-expanded', 'false');
+
+  await menu.click();
+  await navigation.getByRole('link', { name: 'Modelli', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Modelli', level: 1 })).toBeVisible();
+  await expect(menu).toHaveAttribute('aria-expanded', 'false');
+  await menu.click();
+  await expect(navigation.getByRole('link', { name: 'Modelli', exact: true })).toHaveAttribute('aria-current', 'page');
+});
+
+test('wide tables and approval details scroll within the mobile viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await login(page);
+  await page.goto('/models');
+  const tableRegion = page.getByRole('region', { name: 'Catalogo dei modelli' });
+  await expect(tableRegion).toHaveAttribute('tabindex', '0');
+  await tableRegion.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(() => tableRegion.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
+
+  await page.goto('/approvals/00000000-0000-4000-8000-0000000000e1');
+  await expect(page.getByRole('heading', { name: 'example.write', level: 1 })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Snapshot della policy' })).toHaveAttribute('tabindex', '0');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+  expect(await seriousViolations(page)).toEqual([]);
+});

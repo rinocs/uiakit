@@ -50,6 +50,8 @@ type server struct {
 	globalLimiter   *rateLimiter
 	principalLimit  *rateLimiter
 	widgetLimiter   *rateLimiter
+	loginLimiter    *rateLimiter
+	passwordWork    chan struct{}
 	handler         http.Handler
 	telemetry       *Telemetry
 }
@@ -70,11 +72,14 @@ func NewServer(store Store, c Config) *server {
 		globalLimiter:  newRateLimiter(c.RateLimit, 1),
 		principalLimit: newRateLimiter(c.RateLimitPerPrincipal, maxRateLimitKeys),
 		widgetLimiter:  newRateLimiter(c.WidgetRateLimit, maxRateLimitKeys),
+		loginLimiter:   newRateLimiter(30, maxRateLimitKeys),
+		passwordWork:   make(chan struct{}, 4),
 		telemetry:      NewTelemetry("uai-gateway"),
 	}
 	r := chi.NewRouter()
 	r.Use(s.widgetCORS)
 	r.Use(s.telemetryMiddleware)
+	r.Post("/v1/auth/login", s.login)
 	r.Get("/v1/health", func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 		defer cancel()
@@ -124,6 +129,7 @@ func NewServer(store Store, c Config) *server {
 		s.approvalRoutes(r)
 		s.auditRoutes(r)
 		s.credentialRoutes(r)
+		s.userRoutes(r)
 		s.providerRoutes(r)
 		s.widgetRoutes(r)
 		s.pluginRoutes(r)

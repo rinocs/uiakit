@@ -42,7 +42,7 @@
             <strong>{approval.tool_id}</strong>
             <span class="muted"> · rischio {risk(approval)}</span>
           </span>
-          <span class="badge">{approval.status}</span>
+          <span class="badge" class:ok={approval.status === 'approved'} class:bad={approval.status === 'rejected'} class:attention={approval.status === 'pending' && new Date(approval.expires_at).getTime() > Date.now()}>{approval.status}</span>
           <span class="muted small">
             {connectors(approval).length > 0 ? `connettore ${connectors(approval).join(', ')}` : 'nessun connector'}
             · scade {new Date(approval.expires_at).toLocaleString('it-IT')}

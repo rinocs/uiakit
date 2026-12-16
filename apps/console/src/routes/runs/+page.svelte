@@ -1,4 +1,5 @@
 <script lang="ts">
+  import OverflowRegion from '$lib/OverflowRegion.svelte';
   let { data } = $props();
 
   function runsUrl(before?: string) {
@@ -30,27 +31,29 @@
 {:else if data.runs.length === 0}
   <p class="empty">Nessun run visibile.</p>
 {:else}
-  <table>
-    <thead>
-      <tr><th>Stato</th><th>Modello</th><th>Conversazione</th><th>Creato</th></tr>
-    </thead>
-    <tbody>
-      {#each data.runs as run (run.id)}
-        <tr>
-          <td>
-            <a href={`/runs/${run.id}`}>
-              <span class:ok={run.status === 'completed'} class:bad={['failed', 'cancelled'].includes(run.status)} class="badge">
-                {run.status}
-              </span>
-            </a>
-          </td>
-          <td>{run.model}</td>
-          <td><a href={`/conversations/${run.conversation_id}`}><code>{run.conversation_id.slice(0, 8)}…</code></a></td>
-          <td>{new Date(run.created_at).toLocaleString('it-IT')}</td>
-        </tr>
-      {/each}
-    </tbody>
-  </table>
+  <OverflowRegion label="Elenco dei run">
+    <table>
+      <thead>
+        <tr><th>Stato</th><th>Modello</th><th>Conversazione</th><th>Creato</th></tr>
+      </thead>
+      <tbody>
+        {#each data.runs as run (run.id)}
+          <tr>
+            <td>
+              <a href={`/runs/${run.id}`}>
+                <span class:ok={run.status === 'completed'} class:bad={run.status === 'failed'} class:attention={run.status === 'waiting_approval'} class="badge">
+                  {run.status}
+                </span>
+              </a>
+            </td>
+            <td>{run.model}</td>
+            <td><a href={`/conversations/${run.conversation_id}`}><code>{run.conversation_id.slice(0, 8)}…</code></a></td>
+            <td>{new Date(run.created_at).toLocaleString('it-IT')}</td>
+          </tr>
+        {/each}
+      </tbody>
+    </table>
+  </OverflowRegion>
 {/if}
 {#if data.before || data.next}
   <nav class="head-actions" aria-label="Pagine dei run">

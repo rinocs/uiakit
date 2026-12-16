@@ -225,7 +225,7 @@
               {version.state} · {version.chunk_count} chunk · tentativi {version.attempts}
             </span>
             {#if version.version === data.knowledgeBase.active_version}
-              <span class="badge">attiva</span>
+              <span class="badge ok">attiva</span>
             {/if}
             {#if version.error_code}<span class="error">{version.error_code}</span>{/if}
           </li>

@@ -7,6 +7,51 @@ principal `bootstrap-operator`, role admin. Do not expose administrative keys to
 The `_FILE` variants of the sensitive variables and the rotation procedure are in
 [security-operations.md](security-operations.md).
 
+## User accounts
+
+Sign in to the console with the bootstrap API key to provision the first account.
+Open **Utenti**, enter the user's email, display name and initial password, then
+choose `reader`, `operator` or `admin`. The user can then sign in with email and
+password. Passwords require at least 12 characters and are stored as salted
+PBKDF2-SHA256 hashes with 600,000 iterations. Use HTTPS for password sign-in.
+
+The gateway issues eight-hour bearer sessions and stores only their digests.
+The console holds the gateway token server-side and gives the browser an opaque,
+HTTP-only cookie. Login attempts are rate limited. A password reset ends the
+account's sessions. Changing the role or deactivating an account revokes its
+sessions, API keys and issued widget tokens. Reactivation allows a fresh login.
+
+| API | Access |
+|---|---|
+| `POST /v1/auth/login` | Email and password in JSON. Returns `token`, `expires_at` and `user` |
+| `POST /v1/auth/logout` | Current session token. Returns `204` and revokes that session |
+| `GET /v1/users` | Admin with `users:read` |
+| `POST /v1/users` | Admin with `users:write`. Supply `email`, `display_name`, `role` and `password` |
+| `PATCH /v1/users/{id}` | Admin with `users:write`. Update `display_name`, `role`, `active` or `password` |
+
+Use the account's `id` as `principal_id` when creating an integration key.
+A key can use the account's role or a lower role with explicitly selected scopes.
+An administrator can copy that ID directly from **Utenti** or open the account's
+credentials form from the same page. Accounts and keys share resource ownership
+through this ID. Existing standalone API keys can still be managed from
+**Credenziali**.
+
+The TypeScript and PHP SDKs accept a null API key for login. Use the session
+token as the API key for subsequent authenticated calls:
+
+```ts
+const anonymous = new UniversalAIKit({ baseUrl, apiKey: null });
+const session = await anonymous.login({ email, password });
+const client = new UniversalAIKit({ baseUrl, apiKey: session.token });
+const principal = await client.me();
+await client.logout();
+```
+
+In Go, use `uai.Login(ctx, baseURL, uai.LoginInput{Email: email, Password: password})`
+and pass the returned token to `uai.New`. The management methods are
+`users.list/create/update` in TypeScript and `ListUsers/CreateUser/UpdateUser` in Go
+and their lower-camel-case equivalents in PHP.
+
 ## Initial matrix
 
 | Roles | reader | operator | admin |
@@ -28,6 +73,8 @@ The `_FILE` variants of the sensitive variables and the rotation procedure are i
 | approvals:write | no | yes | yes |
 | credentials:read | no | no | yes |
 | credentials:write | no | no | yes |
+| users:read | no | no | yes |
+| users:write | no | no | yes |
 | providers:read | no | no | yes |
 | providers:write | no | no | yes |
 | audit:read | no | no | yes |

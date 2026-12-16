@@ -47,4 +47,15 @@ describe('console session store', () => {
       path: '/',
     });
   });
+
+  it('ends an account session when its gateway token expires', () => {
+    const expires = new Date(Date.now() + 60_000);
+    const session = createSession('session-token', {
+      principal_id: 'user-2', role: 'reader', scopes: [],
+    }, expires.toISOString());
+    expect(session.userSession).toBe(true);
+    expect(cookieOptions(new URL('https://console.example'), session.expiresAt).maxAge).toBe(60);
+    vi.advanceTimersByTime(60_000);
+    expect(getSession(session.id)).toBeUndefined();
+  });
 });

@@ -17,7 +17,7 @@ func scanCredential(row pgx.Row) (Credential, error) {
 }
 func (s *PostgresStore) Authenticate(ctx context.Context, digest string) (Principal, error) {
 	var p Principal
-	e := s.pool.QueryRow(ctx, "SELECT id::text,principal_id,role,scopes FROM api_credentials WHERE key_digest=$1 AND revoked_at IS NULL AND expires_at>clock_timestamp()", digest).Scan(&p.CredentialID, &p.ID, &p.Role, &p.Scopes)
+	e := s.pool.QueryRow(ctx, "SELECT id::text,principal_id,role,scopes,is_session FROM api_credentials WHERE key_digest=$1 AND revoked_at IS NULL AND expires_at>clock_timestamp()", digest).Scan(&p.CredentialID, &p.ID, &p.Role, &p.Scopes, &p.Session)
 	if errors.Is(e, pgx.ErrNoRows) {
 		return p, ErrUnauthorized
 	}
@@ -28,14 +28,16 @@ func (s *PostgresStore) Authenticate(ctx context.Context, digest string) (Princi
 }
 func (s *PostgresStore) HasActiveAdmin(ctx context.Context) (bool, error) {
 	var exists bool
-	e := s.pool.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM api_credentials WHERE role='admin' AND 'credentials:write'=ANY(scopes) AND revoked_at IS NULL AND expires_at>clock_timestamp())").Scan(&exists)
+	e := s.pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM user_accounts WHERE role='admin' AND active)
+		OR EXISTS(SELECT 1 FROM api_credentials WHERE role='admin' AND 'credentials:write'=ANY(scopes)
+			AND NOT is_session AND revoked_at IS NULL AND expires_at>clock_timestamp())`).Scan(&exists)
 	return exists, e
 }
 func (s *PostgresStore) Credentials(ctx context.Context) ([]Credential, error) {
 	if !currentPrincipal(ctx).allows("credentials:read") {
 		return nil, ErrForbidden
 	}
-	rows, e := s.pool.Query(ctx, "SELECT "+credentialColumns+" FROM api_credentials ORDER BY created_at,id")
+	rows, e := s.pool.Query(ctx, "SELECT "+credentialColumns+" FROM api_credentials WHERE NOT is_session ORDER BY created_at,id")
 	if e != nil {
 		return nil, e
 	}
@@ -99,10 +101,18 @@ func (s *PostgresStore) CreateCredential(ctx context.Context, c Credential, dige
 		c.PrincipalID = newID()
 		_, e = tx.Exec(ctx, "INSERT INTO principals(id) VALUES($1)", c.PrincipalID)
 	} else {
-		var exists bool
-		e = tx.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM principals WHERE id=$1)", c.PrincipalID).Scan(&exists)
-		if e == nil && !exists {
+		var rank int
+		e = tx.QueryRow(ctx, `SELECT CASE
+			WHEN u.active IS FALSE THEN 0
+			WHEN u.role='reader' THEN 1
+			WHEN u.role='operator' THEN 2
+			ELSE 3 END
+			FROM principals p LEFT JOIN user_accounts u ON p.id=u.principal_id WHERE p.id=$1`, c.PrincipalID).Scan(&rank)
+		if errors.Is(e, pgx.ErrNoRows) {
 			e = ErrNotFound
+		}
+		if e == nil && rank < map[string]int{"reader": 1, "operator": 2, "admin": 3}[c.Role] {
+			e = ErrForbidden
 		}
 	}
 	if e != nil {
@@ -131,7 +141,7 @@ func (s *PostgresStore) mutateCredential(ctx context.Context, id, digest string,
 		return Credential{}, e
 	}
 	defer tx.Rollback(ctx)
-	c, e := scanCredential(tx.QueryRow(ctx, "SELECT "+credentialColumns+" FROM api_credentials WHERE id=$1 FOR UPDATE", id))
+	c, e := scanCredential(tx.QueryRow(ctx, "SELECT "+credentialColumns+" FROM api_credentials WHERE id=$1 AND NOT is_session FOR UPDATE", id))
 	if errors.Is(e, pgx.ErrNoRows) {
 		return c, ErrNotFound
 	}

@@ -53,17 +53,18 @@ function canManage(locals: App.Locals): boolean {
   return principal.role === 'admin' && principal.scopes.includes('credentials:write');
 }
 
-export const load: PageServerLoad = async ({ locals, setHeaders }) => {
+export const load: PageServerLoad = async ({ locals, setHeaders, url }) => {
   // The page can render a one-time API key in an action response.
   setHeaders({ 'cache-control': 'no-store' });
   const principal = locals.session!.principal;
   const canWrite = canManage(locals);
   if (principal.role !== 'admin') {
-    return { credentials: [], principal, canWrite: false, error: null, forbidden: true };
+    return { credentials: [], principal, canWrite: false, error: null, forbidden: true, selectedPrincipal: '' };
   }
   try {
     return {
       credentials: await clientFor(locals.session!.apiKey).credentials.list(),
+      selectedPrincipal: url.searchParams.get('principal')?.slice(0, 200) ?? '',
       principal,
       canWrite,
       error: null,
@@ -72,6 +73,7 @@ export const load: PageServerLoad = async ({ locals, setHeaders }) => {
   } catch (error) {
     return {
       credentials: [],
+      selectedPrincipal: '',
       principal,
       canWrite,
       error: credentialMessage(error),

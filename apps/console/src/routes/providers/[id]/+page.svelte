@@ -3,15 +3,24 @@
 
   let { data, form } = $props();
 </script>
+
+<svelte:head>
+  <title>{data.profile?.name || data.profile?.id || 'Provider'} · Universal AI Kit</title>
+</svelte:head>
+
+<header class="page-head">
+  <div>
+    <h1>{data.profile?.id || 'Provider'}</h1>
+    {#if data.profile?.name}<p class="muted">{data.profile.name}</p>{/if}
+  </div>
+  <a class="button secondary" href="/providers">Torna ai provider</a>
+</header>
+
 {#if data.forbidden}
-  <p class="error" role="alert">Serve il ruolo admin con lo scope providers:read.</p>
+  <p class="notice" role="alert">Serve il ruolo admin con lo scope <code>providers:read</code>.</p>
 {:else if data.error || !data.profile}
   <p class="error" role="alert">{data.error ?? 'Provider non disponibile.'}</p>
 {:else}
-  <header class="page-head">
-    <h1>{data.profile.id}</h1>
-    <a class="button secondary" href="/providers">Torna ai provider</a>
-  </header>
   {#if form?.error}<p class="error" role="alert">{form.error}</p>{/if}
   {#if data.saved}<p class="notice" role="status">Configurazione provider salvata.</p>{/if}
   <section class="split">
@@ -36,11 +45,11 @@
       </form>
       <form method="POST" action="?/saveSecret">
         <label>Variabile d'ambiente <input name="ref" required /></label>
-        <button type="submit">Usa variabile d'ambiente</button>
+        <button type="submit" class="secondary">Usa variabile d'ambiente</button>
       </form>
       {#if data.profile.secret_configured}
         <form method="POST" action="?/clearSecret">
-          <button type="submit">Rimuovi chiave</button>
+          <button type="submit" class="danger">Rimuovi chiave</button>
         </form>
       {/if}
     {/if}
@@ -69,7 +78,7 @@
         <button type="submit" name="change" value="add">Aggiungi modello</button>
       </form>
       <form method="POST" action="?/discover">
-        <button type="submit">Scopri modelli dal provider</button>
+        <button type="submit" class="secondary">Scopri modelli dal provider</button>
       </form>
       {#if form?.discovered}
         <h3>Modelli esposti dal provider</h3>

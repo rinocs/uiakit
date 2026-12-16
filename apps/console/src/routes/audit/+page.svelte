@@ -1,4 +1,5 @@
 <script lang="ts">
+  import OverflowRegion from '$lib/OverflowRegion.svelte';
   let { data } = $props();
 </script>
 
@@ -72,7 +73,9 @@
         {/if}
         <details>
           <summary>Dettagli</summary>
-          <pre class="json">{JSON.stringify(event.details ?? {}, null, 2)}</pre>
+          <OverflowRegion label="Dettagli evento" code>
+            <pre class="json">{JSON.stringify(event.details ?? {}, null, 2)}</pre>
+          </OverflowRegion>
         </details>
       </li>
     {/each}

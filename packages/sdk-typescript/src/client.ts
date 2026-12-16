@@ -33,6 +33,7 @@ import type {
   KnowledgeBasePatch,
   KnowledgeBaseVersion,
   KnowledgeBaseVersionInput,
+  LoginInput,
   Message,
   MessageInput,
   ModelDefinition,
@@ -46,13 +47,17 @@ import type {
   PluginSetting,
   PluginUpdate,
   ToolDefinition,
+  UserAccount,
+  UserInput,
+  UserSession,
+  UserUpdate,
   WidgetToken,
   WidgetTokenInput,
 } from './types.ts';
 
 export interface ClientOptions {
   baseUrl: string;
-  apiKey: string;
+  apiKey: string | null;
   fetch?: typeof globalThis.fetch;
   headers?: HeadersInit;
   timeoutMs?: number;
@@ -98,6 +103,7 @@ export class UniversalAIKit {
   readonly assistants: AssistantsResource;
   readonly conversations: ConversationsResource;
   readonly credentials: CredentialsResource;
+  readonly users: UsersResource;
   readonly models: ModelsResource;
   readonly tools: ToolsResource;
   readonly plugins: PluginsResource;
@@ -109,14 +115,14 @@ export class UniversalAIKit {
   readonly provider: ProviderResource;
   readonly widgetTokens: WidgetTokensResource;
 
-  readonly #apiKey: string;
+  readonly #apiKey: string | null;
   readonly #fetch: typeof globalThis.fetch;
   readonly #headers: Headers;
   readonly #timeoutMs: number | undefined;
 
   constructor(options: ClientOptions) {
     if (!options.baseUrl) throw new ValidationError('baseUrl is required.');
-    if (!options.apiKey) throw new ValidationError('apiKey is required.');
+    if (options.apiKey !== null && !options.apiKey) throw new ValidationError('apiKey is required.');
     this.baseUrl = options.baseUrl.replace(/\/+$/, '');
     this.#apiKey = options.apiKey;
     this.#fetch = options.fetch ?? globalThis.fetch.bind(globalThis);
@@ -126,6 +132,7 @@ export class UniversalAIKit {
     this.assistants = new AssistantsResource(this);
     this.conversations = new ConversationsResource(this);
     this.credentials = new CredentialsResource(this);
+    this.users = new UsersResource(this);
     this.models = new ModelsResource(this);
     this.tools = new ToolsResource(this);
     this.plugins = new PluginsResource(this);
@@ -144,6 +151,14 @@ export class UniversalAIKit {
 
   me(options: { signal?: AbortSignal; timeoutMs?: number } = {}): Promise<PrincipalInfo> {
     return this.request(operations.me, options);
+  }
+
+  login(input: LoginInput): Promise<UserSession> {
+    return this.request(operations.login, { body: input });
+  }
+
+  logout(): Promise<void> {
+    return this.request(operations.logout);
   }
 
   /** @internal */
@@ -248,7 +263,11 @@ export class UniversalAIKit {
     }
 
     const headers = new Headers(this.#headers);
-    headers.set('Authorization', `Bearer ${this.#apiKey}`);
+    if (this.#apiKey && operation !== operations.login) {
+      headers.set('Authorization', `Bearer ${this.#apiKey}`);
+    } else {
+      headers.delete('Authorization');
+    }
     headers.set('Accept', headers.get('Accept') ?? 'application/json');
     if (options.idempotencyKey) {
       headers.set('Idempotency-Key', options.idempotencyKey);
@@ -430,6 +449,26 @@ class ConversationsResource {
     options: SendMessageOptions,
   ): Promise<MessageStream> {
     return this.#client.sendMessage(id, input, options);
+  }
+}
+
+class UsersResource {
+  readonly #client: UniversalAIKit;
+
+  constructor(client: UniversalAIKit) {
+    this.#client = client;
+  }
+
+  list(): Promise<UserAccount[]> {
+    return this.#client.request(operations.listUsers);
+  }
+
+  create(input: UserInput): Promise<UserAccount> {
+    return this.#client.request(operations.createUser, { body: input });
+  }
+
+  update(id: string, input: UserUpdate): Promise<UserAccount> {
+    return this.#client.request(operations.updateUser, { pathParams: { id }, body: input });
   }
 }
 

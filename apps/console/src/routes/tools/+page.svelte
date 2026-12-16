@@ -1,4 +1,5 @@
 <script lang="ts">
+  import OverflowRegion from '$lib/OverflowRegion.svelte';
   let { data } = $props();
 </script>
 
@@ -43,7 +44,9 @@
         </div>
         <details>
           <summary>Schema input</summary>
-          <pre class="json">{JSON.stringify(tool.input_schema, null, 2)}</pre>
+          <OverflowRegion label="Schema degli argomenti" code>
+            <pre class="json">{JSON.stringify(tool.input_schema, null, 2)}</pre>
+          </OverflowRegion>
         </details>
       </article>
     {/each}

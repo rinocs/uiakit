@@ -18,14 +18,14 @@ final class Client
 
     public function __construct(
         string $baseUrl,
-        private readonly string $apiKey,
+        private readonly ?string $apiKey,
         private readonly int $timeoutMs = 30000,
     ) {
         $this->baseUrl = rtrim(trim($baseUrl), '/');
         if ($this->baseUrl === '') {
             throw new ValidationException('baseUrl is required.');
         }
-        if (trim($this->apiKey) === '') {
+        if ($this->apiKey !== null && trim($this->apiKey) === '') {
             throw new ValidationException('apiKey is required.');
         }
         if ($this->timeoutMs <= 0) {
@@ -42,6 +42,39 @@ final class Client
     public function me(): array
     {
         return $this->request('me');
+    }
+
+    /** @return array<string, mixed> */
+    public function login(string $email, string $password): array
+    {
+        return $this->request('login', body: ['email' => $email, 'password' => $password]);
+    }
+
+    public function logout(): void
+    {
+        $this->request('logout');
+    }
+
+    /** @return list<array<string, mixed>> */
+    public function listUsers(): array
+    {
+        return $this->request('listUsers');
+    }
+
+    /** @param array<string, mixed> $input
+     *  @return array<string, mixed>
+     */
+    public function createUser(array $input): array
+    {
+        return $this->request('createUser', body: $input);
+    }
+
+    /** @param array<string, mixed> $input
+     *  @return array<string, mixed>
+     */
+    public function updateUser(string $id, array $input): array
+    {
+        return $this->request('updateUser', ['id' => $id], body: $input);
     }
 
     /** @return list<array<string, mixed>> */
@@ -453,7 +486,10 @@ final class Client
         if ($query !== []) {
             $url .= '?' . http_build_query($query, '', '&', PHP_QUERY_RFC3986);
         }
-        $requestHeaders = ['Authorization' => 'Bearer ' . $this->apiKey, 'Accept' => 'application/json'];
+        $requestHeaders = ['Accept' => 'application/json'];
+        if ($this->apiKey !== null && $operationId !== 'login') {
+            $requestHeaders['Authorization'] = 'Bearer ' . $this->apiKey;
+        }
         foreach ($headers as $name => $value) {
             $requestHeaders[$name] = $value;
         }

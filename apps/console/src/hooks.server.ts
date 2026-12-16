@@ -1,9 +1,21 @@
 import type { Handle } from '@sveltejs/kit';
 import { redirect } from '@sveltejs/kit';
-import { getSession, SESSION_COOKIE } from '$lib/server/session';
+import { gatewayStatus, principalFor } from '$lib/server/gateway';
+import { destroySession, getSession, SESSION_COOKIE } from '$lib/server/session';
 
 export const handle: Handle = async ({ event, resolve }) => {
-  const session = getSession(event.cookies.get(SESSION_COOKIE));
+  let session = getSession(event.cookies.get(SESSION_COOKIE));
+  if (session?.userSession) {
+    try {
+      session.principal = await principalFor(session.apiKey);
+    } catch (error) {
+      if (gatewayStatus(error) === 401) {
+        destroySession(session.id);
+        event.cookies.delete(SESSION_COOKIE, { path: '/', secure: event.url.protocol === 'https:' });
+        session = undefined;
+      }
+    }
+  }
   if (session) event.locals.session = session;
 
   const path = event.url.pathname;

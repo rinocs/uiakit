@@ -10,6 +10,11 @@ type Operation struct {
 }
 
 var Operations = map[string]Operation{
+	"login":                      {Method: "POST", Path: "/v1/auth/login"},
+	"logout":                     {Method: "POST", Path: "/v1/auth/logout"},
+	"listUsers":                  {Method: "GET", Path: "/v1/users"},
+	"createUser":                 {Method: "POST", Path: "/v1/users"},
+	"updateUser":                 {Method: "PATCH", Path: "/v1/users/{id}"},
 	"health":                     {Method: "GET", Path: "/v1/health"},
 	"me":                         {Method: "GET", Path: "/v1/me"},
 	"listAssistants":             {Method: "GET", Path: "/v1/assistants"},

@@ -108,7 +108,7 @@ func main() {
 		exists, err := s.HasActiveAdmin(ctx)
 		cancel()
 		if err != nil || !exists {
-			log.Fatal("configure bootstrap key or active admin credential")
+			log.Fatal("configure bootstrap key, active admin credential, or active admin account")
 		}
 	}
 	catalogCtx, catalogCancel := context.WithTimeout(context.Background(), 10*time.Second)

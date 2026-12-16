@@ -45,10 +45,14 @@ func WithHeader(name, value string) Option {
 }
 
 func New(baseURL, apiKey string, options ...Option) (*Client, error) {
+	return newClient(baseURL, apiKey, false, options...)
+}
+
+func newClient(baseURL, apiKey string, anonymous bool, options ...Option) (*Client, error) {
 	if strings.TrimSpace(baseURL) == "" {
 		return nil, &ValidationError{Message: "base URL is required"}
 	}
-	if strings.TrimSpace(apiKey) == "" {
+	if !anonymous && strings.TrimSpace(apiKey) == "" {
 		return nil, &ValidationError{Message: "API key is required"}
 	}
 	parsed, err := url.Parse(baseURL)
@@ -67,6 +71,44 @@ func New(baseURL, apiKey string, options ...Option) (*Client, error) {
 		}
 	}
 	return client, nil
+}
+
+func Login(ctx context.Context, baseURL string, input LoginInput, options ...Option) (*UserSession, error) {
+	client, err := newClient(baseURL, "", true, options...)
+	if err != nil {
+		return nil, err
+	}
+	var result UserSession
+	if err := client.doJSON(ctx, "login", nil, nil, input, &result, nil); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+func (c *Client) Logout(ctx context.Context) error {
+	return c.doJSON(ctx, "logout", nil, nil, nil, nil, nil)
+}
+
+func (c *Client) ListUsers(ctx context.Context) ([]UserAccount, error) {
+	var out []UserAccount
+	err := c.doJSON(ctx, "listUsers", nil, nil, nil, &out, nil)
+	return out, err
+}
+
+func (c *Client) CreateUser(ctx context.Context, input UserInput) (*UserAccount, error) {
+	var out UserAccount
+	if err := c.doJSON(ctx, "createUser", nil, nil, input, &out, nil); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (c *Client) UpdateUser(ctx context.Context, id string, input UserUpdate) (*UserAccount, error) {
+	var out UserAccount
+	if err := c.doJSON(ctx, "updateUser", pathID(id), nil, input, &out, nil); err != nil {
+		return nil, err
+	}
+	return &out, nil
 }
 
 func (c *Client) Health(ctx context.Context) (*Health, error) {
@@ -621,7 +663,11 @@ func (c *Client) do(ctx context.Context, operation Operation, params map[string]
 		return nil, &ValidationError{Message: "cannot build request"}
 	}
 	requestHeaders := c.Headers.Clone()
-	requestHeaders.Set("Authorization", "Bearer "+c.APIKey)
+	if c.APIKey != "" && operation.Path != Operations["login"].Path {
+		requestHeaders.Set("Authorization", "Bearer "+c.APIKey)
+	} else {
+		requestHeaders.Del("Authorization")
+	}
 	if requestHeaders.Get("Accept") == "" {
 		requestHeaders.Set("Accept", "application/json")
 	}

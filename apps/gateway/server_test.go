@@ -337,6 +337,20 @@ func (*memoryStore) Authenticate(context.Context, string) (Principal, error) {
 	return Principal{}, ErrUnauthorized
 }
 func (*memoryStore) Credentials(context.Context) ([]Credential, error) { return []Credential{}, nil }
+func (*memoryStore) Users(context.Context) ([]UserAccount, error)      { return []UserAccount{}, nil }
+func (*memoryStore) CreateUser(context.Context, UserAccount, []byte) (UserAccount, error) {
+	return UserAccount{}, ErrNotFound
+}
+func (*memoryStore) UpdateUser(context.Context, string, UserUpdate, []byte) (UserAccount, error) {
+	return UserAccount{}, ErrNotFound
+}
+func (*memoryStore) UserForLogin(context.Context, string) (UserAccount, []byte, error) {
+	return UserAccount{}, nil, ErrNotFound
+}
+func (*memoryStore) CreateUserSession(context.Context, UserAccount, []byte, string, time.Time) error {
+	return ErrNotFound
+}
+func (*memoryStore) DeleteUserSession(context.Context, Principal) error { return ErrNotFound }
 func (*memoryStore) CreateCredential(context.Context, Credential, string) (Credential, error) {
 	return Credential{}, nil
 }

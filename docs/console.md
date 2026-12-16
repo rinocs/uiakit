@@ -7,12 +7,18 @@ models, directives and actual roles.
 ## Access
 
 1. Open `/login`.
-2. Enter an `admin`, `operator` or `reader` API key.
-3. The console calls `GET /v1/me` on the gateway and creates an opaque session
-   server-side. Widget tokens are rejected.
+2. Enter the email and password of a provisioned account, or use an `admin`,
+   `operator` or `reader` API key.
+3. The console validates the credential through the gateway and creates an opaque
+   server-side session.
 
 The key remains in the memory of the SvelteKit process; the cookie contains only a
-Random ID. It is never placed in HTML, localStorage, sessionStorage, or URL.
+random ID. The same mechanism keeps user session tokens server-side.
+
+Administrators with `users:read` can open **Utenti**. With `users:write` they can
+create an account, change its role, reset its password and deactivate it. To
+provision the first administrator, use the bootstrap API key.
+See [account APIs and integration keys](auth.md#user-accounts).
 
 ## Roles
 

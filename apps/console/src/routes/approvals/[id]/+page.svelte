@@ -1,4 +1,5 @@
 <script lang="ts">
+  import OverflowRegion from '$lib/OverflowRegion.svelte';
   let { data, form } = $props();
   let approval = $derived(data.approval);
   let expired = $derived(new Date(approval.expires_at).getTime() <= Date.now());
@@ -86,7 +87,9 @@
 
   <div class="panel">
     <h2>Policy snapshot</h2>
-    <pre class="json">{JSON.stringify(approval.policy_snapshot, null, 2)}</pre>
+    <OverflowRegion label="Snapshot della policy" code>
+      <pre class="json">{JSON.stringify(approval.policy_snapshot, null, 2)}</pre>
+    </OverflowRegion>
     {#if approval.decided_by}
       <p class="muted small">
         Decisa da {approval.decided_by}

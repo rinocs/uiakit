@@ -1,4 +1,5 @@
 <script lang="ts">
+  import OverflowRegion from '$lib/OverflowRegion.svelte';
   import type { Credential } from '@universal-ai-kit/sdk';
 
   let { data, form } = $props();
@@ -35,7 +36,9 @@
   <section class="notice" aria-labelledby="secret-heading">
     <h2 id="secret-heading">Nuova API key</h2>
     <p class="muted">Copiala ora: non verrà mostrata di nuovo. Se la perdi, ruota la credenziale.</p>
-    <pre class="json" data-testid="credential-secret">{form.secret}</pre>
+    <OverflowRegion label="Nuova API key" code>
+      <pre class="json" data-testid="credential-secret">{form.secret}</pre>
+    </OverflowRegion>
     <a class="button secondary" href="/credentials">Ho copiato la chiave</a>
   </section>
 {/if}
@@ -56,68 +59,70 @@
     {#if data.credentials.length === 0}
       <p class="empty">Nessuna credenziale registrata.</p>
     {:else}
-      <table>
-        <caption class="visually-hidden">Credenziali API registrate</caption>
-        <thead>
-          <tr>
-            <th scope="col">Principal</th>
-            <th scope="col">Ruolo</th>
-            <th scope="col">Scope</th>
-            <th scope="col">Scadenza</th>
-            <th scope="col">Stato</th>
-            <th scope="col">Azioni</th>
-          </tr>
-        </thead>
-        <tbody>
-          {#each data.credentials as credential (credential.id)}
-            {@const state = stateOf(credential)}
+      <OverflowRegion label="Elenco delle credenziali">
+        <table>
+          <caption class="visually-hidden">Credenziali API registrate</caption>
+          <thead>
             <tr>
-              <td>
-                <strong>{credential.principal_id || '—'}</strong>
-                <div class="muted small" title={credential.id}><code>{credential.id.slice(0, 8)}…</code></div>
-              </td>
-              <td>{roleLabels[credential.role] ?? credential.role}</td>
-              <td>
-                {#each credential.scopes as scope, index}
-                  <code>{scope}</code>{#if index < credential.scopes.length - 1}, {/if}
-                {/each}
-              </td>
-              <td>{new Date(credential.expires_at).toLocaleString('it-IT')}</td>
-              <td>
-                <span class="badge" class:ok={state.healthy} class:bad={!state.healthy}>{state.label}</span>
-              </td>
-              <td>
-                {#if credential.revoked_at}
-                  <span class="muted small">—</span>
-                {:else}
-                  <details>
-                    <summary>Ruota</summary>
-                    <p class="muted small">Genera una nuova chiave e invalida subito quella attuale.</p>
-                    <form method="POST" action="?/rotate">
-                      <input type="hidden" name="id" value={credential.id} />
-                      <label for={`rotate-expiry-${credential.id}`}>Nuova scadenza · opzionale</label>
-                      <input
-                        id={`rotate-expiry-${credential.id}`}
-                        name="expires_at"
-                        type="datetime-local"
-                      />
-                      <button class="secondary" type="submit">Ruota chiave</button>
-                    </form>
-                  </details>
-                  <details class="danger-panel">
-                    <summary>Revoca</summary>
-                    <p class="muted small">La chiave smette di funzionare subito. L’operazione non è reversibile.</p>
-                    <form method="POST" action="?/revoke">
-                      <input type="hidden" name="id" value={credential.id} />
-                      <button class="danger" type="submit">Conferma revoca</button>
-                    </form>
-                  </details>
-                {/if}
-              </td>
+              <th scope="col">Principal</th>
+              <th scope="col">Ruolo</th>
+              <th scope="col">Scope</th>
+              <th scope="col">Scadenza</th>
+              <th scope="col">Stato</th>
+              <th scope="col">Azioni</th>
             </tr>
-          {/each}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {#each data.credentials as credential (credential.id)}
+              {@const state = stateOf(credential)}
+              <tr>
+                <td>
+                  <strong>{credential.principal_id || '—'}</strong>
+                  <div class="muted small" title={credential.id}><code>{credential.id.slice(0, 8)}…</code></div>
+                </td>
+                <td>{roleLabels[credential.role] ?? credential.role}</td>
+                <td>
+                  {#each credential.scopes as scope, index}
+                    <code>{scope}</code>{#if index < credential.scopes.length - 1}, {/if}
+                  {/each}
+                </td>
+                <td>{new Date(credential.expires_at).toLocaleString('it-IT')}</td>
+                <td>
+                  <span class="badge" class:ok={state.healthy} class:bad={!state.healthy}>{state.label}</span>
+                </td>
+                <td>
+                  {#if credential.revoked_at}
+                    <span class="muted small">—</span>
+                  {:else}
+                    <details>
+                      <summary>Ruota</summary>
+                      <p class="muted small">Genera una nuova chiave e invalida subito quella attuale.</p>
+                      <form method="POST" action="?/rotate">
+                        <input type="hidden" name="id" value={credential.id} />
+                        <label for={`rotate-expiry-${credential.id}`}>Nuova scadenza · opzionale</label>
+                        <input
+                          id={`rotate-expiry-${credential.id}`}
+                          name="expires_at"
+                          type="datetime-local"
+                        />
+                        <button class="secondary" type="submit">Ruota chiave</button>
+                      </form>
+                    </details>
+                    <details class="danger-panel">
+                      <summary>Revoca</summary>
+                      <p class="muted small">La chiave smette di funzionare subito. L’operazione non è reversibile.</p>
+                      <form method="POST" action="?/revoke">
+                        <input type="hidden" name="id" value={credential.id} />
+                        <button class="danger" type="submit">Conferma revoca</button>
+                      </form>
+                    </details>
+                  {/if}
+                </td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </OverflowRegion>
     {/if}
   </section>
 
@@ -129,7 +134,7 @@
     <form method="POST" action="?/create" class="form-grid">
       <div>
         <label for="principal_id">Principal ID</label>
-        <input id="principal_id" name="principal_id" maxlength="200" autocomplete="off" aria-describedby="principal-hint" />
+        <input id="principal_id" name="principal_id" maxlength="200" value={data.selectedPrincipal} autocomplete="off" aria-describedby="principal-hint" />
         <p class="hint" id="principal-hint">Opzionale: identifica la persona o il servizio.</p>
       </div>
       <div>

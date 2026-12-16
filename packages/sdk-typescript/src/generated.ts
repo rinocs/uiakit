@@ -291,6 +291,11 @@ export interface KnowledgeBaseVersionInput {
   embedding?: KnowledgeBaseEmbedding;
 }
 
+export interface LoginInput {
+  email: string;
+  password: string;
+}
+
 export interface MemoryConfig {
   conversation?: boolean;
   semantic?: false;
@@ -448,6 +453,36 @@ export interface ToolDefinition {
   timeout?: number;
   retry_policy?: "never";
   executor?: "builtin" | "http" | "isolated" | "mcp";
+}
+
+export interface UserAccount {
+  id: string;
+  email: string;
+  display_name: string;
+  role: "admin" | "operator" | "reader";
+  active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface UserInput {
+  email: string;
+  display_name: string;
+  role: "admin" | "operator" | "reader";
+  password: string;
+}
+
+export interface UserSession {
+  token: string;
+  expires_at: string;
+  user: UserAccount;
+}
+
+export interface UserUpdate {
+  display_name?: string;
+  role?: "admin" | "operator" | "reader";
+  active?: boolean;
+  password?: string;
 }
 
 export interface WidgetToken {

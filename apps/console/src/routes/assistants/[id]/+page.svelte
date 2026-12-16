@@ -124,7 +124,7 @@
           <strong>v{version.version}</strong>
           <span class="muted">{version.model}</span>
           {#if version.version === assistant.version}
-            <span class="badge">corrente</span>
+            <span class="badge ok">corrente</span>
           {/if}
         </li>
       {/each}

@@ -11,6 +11,7 @@ export interface Session {
   apiKey: string;
   principal: SessionPrincipal;
   expiresAt: number;
+  userSession?: boolean;
 }
 
 export const SESSION_COOKIE = 'uai_console_session';
@@ -18,12 +19,14 @@ export const SESSION_TTL_MS = 8 * 60 * 60 * 1000;
 
 const sessions = new Map<string, Session>();
 
-export function createSession(apiKey: string, principal: SessionPrincipal): Session {
+export function createSession(apiKey: string, principal: SessionPrincipal, userExpiresAt?: string): Session {
+  const defaultExpiry = Date.now() + SESSION_TTL_MS;
   const session: Session = {
     id: randomBytes(32).toString('hex'),
     apiKey,
     principal,
-    expiresAt: Date.now() + SESSION_TTL_MS,
+    expiresAt: userExpiresAt ? Math.min(Date.parse(userExpiresAt), defaultExpiry) : defaultExpiry,
+    userSession: userExpiresAt !== undefined,
   };
   sessions.set(session.id, session);
   return session;
@@ -44,13 +47,13 @@ export function destroySession(id: string | undefined): void {
   if (id) sessions.delete(id);
 }
 
-export function cookieOptions(url: URL) {
+export function cookieOptions(url: URL, expiresAt = Date.now() + SESSION_TTL_MS) {
   return {
     path: '/',
     httpOnly: true,
     sameSite: 'lax' as const,
     secure: url.protocol === 'https:',
-    maxAge: Math.floor(SESSION_TTL_MS / 1000),
+    maxAge: Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000)),
   };
 }
 

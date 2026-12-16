@@ -6,6 +6,16 @@ async function login(page: import('@playwright/test').Page, key: string) {
   await page.getByRole('button', { name: 'Accedi' }).click();
 }
 
+test('logout clears the console cookie over HTTP', async ({ page, context }) => {
+  await login(page, 'admin-key');
+  await expect(page).toHaveURL(/\/$/);
+  expect((await context.cookies()).find(({ name }) => name === 'uai_console_session')?.httpOnly).toBe(true);
+
+  await page.getByRole('button', { name: 'Esci', exact: true }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  expect((await context.cookies()).some(({ name }) => name === 'uai_console_session')).toBe(false);
+});
+
 test('admin can create and version an assistant without exposing the key', async ({ page }) => {
   await login(page, 'admin-key');
   await expect(page).toHaveURL(/\/$/);

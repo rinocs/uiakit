@@ -190,9 +190,11 @@
 </script>
 
 <div class="playground">
-  <div class="messages playground-messages" role="log" aria-live="polite" aria-relevant="additions text">
+  <!-- svelte-ignore a11y_no_noninteractive_tabindex (Scrollable conversation history needs a keyboard focus target.) -->
+  <div class="messages playground-messages" role="log" aria-label="Messaggi della conversazione" aria-live="polite" aria-relevant="additions text" tabindex="0">
     {#each messages as message, index (index)}
       <article class="message" data-role={message.role} data-status={message.status}>
+        <strong class="message-author">{message.role === 'user' ? 'Tu' : 'Assistente'}</strong>
         {#if message.role === 'user'}
           <div class="message-text">{message.text}</div>
         {:else}

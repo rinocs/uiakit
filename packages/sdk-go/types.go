@@ -3,6 +3,7 @@ package uai
 import (
 	"encoding/json"
 	"io"
+	"time"
 )
 
 type Health struct {
@@ -109,6 +110,41 @@ type AgentRunListOptions struct {
 
 type MessageInput struct {
 	Content string `json:"content"`
+}
+
+type LoginInput struct {
+	Email    string `json:"email"`
+	Password string `json:"password"`
+}
+
+type UserAccount struct {
+	ID          string    `json:"id"`
+	Email       string    `json:"email"`
+	DisplayName string    `json:"display_name"`
+	Role        string    `json:"role"`
+	Active      bool      `json:"active"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
+}
+
+type UserSession struct {
+	Token     string      `json:"token"`
+	ExpiresAt time.Time   `json:"expires_at"`
+	User      UserAccount `json:"user"`
+}
+
+type UserInput struct {
+	Email       string `json:"email"`
+	DisplayName string `json:"display_name"`
+	Role        string `json:"role"`
+	Password    string `json:"password"`
+}
+
+type UserUpdate struct {
+	DisplayName *string `json:"display_name,omitempty"`
+	Role        *string `json:"role,omitempty"`
+	Active      *bool   `json:"active,omitempty"`
+	Password    *string `json:"password,omitempty"`
 }
 
 type Credential struct {

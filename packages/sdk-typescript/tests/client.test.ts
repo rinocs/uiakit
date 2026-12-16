@@ -37,6 +37,28 @@ function mockFetch(
   return { calls, fetch: fetchImpl };
 }
 
+test('logs in without an API key and uses the returned token to log out', async () => {
+  const credentials = { email: 'reader@example.test', password: 'fixture password for login' };
+  const mock = mockFetch(({ url, init }) => {
+    const headers = new Headers(init.headers);
+    if (url.endsWith('/v1/auth/login')) {
+      assert.equal(init.method, 'POST');
+      assert.equal(headers.get('Authorization'), null);
+      assert.deepEqual(JSON.parse(String(init.body)), credentials);
+      return Response.json({ token: 'user-session', expires_at: '2026-12-17T00:00:00Z' });
+    }
+    assert.ok(url.endsWith('/v1/auth/logout'));
+    assert.equal(headers.get('Authorization'), 'Bearer user-session');
+    return new Response(null, { status: 204 });
+  });
+  const baseUrl = 'https://gateway.test';
+  const anonymous = new UniversalAIKit({ baseUrl, apiKey: null, fetch: mock.fetch });
+  const session = await anonymous.login(credentials);
+  const client = new UniversalAIKit({ baseUrl, apiKey: session.token, fetch: mock.fetch });
+  await client.logout();
+  assert.equal(mock.calls.length, 2);
+});
+
 function sseResponse(
   frames: string[],
   chunks?: number[],
