@@ -46,6 +46,17 @@ test('does not execute raw HTML or unsafe links', () => {
   );
 });
 
+test('renders incomplete Markdown as text while it streams', () => {
+  for (const source of [
+    'Ciao **mondo',
+    'Ciao `codice',
+    'Ciao [fonte',
+    '```js notes',
+  ]) {
+    assert.equal(render(source).textContent, source);
+  }
+});
+
 test('rejects dangerous and relative URLs', () => {
   for (const value of [
     'javascript:alert(1)',

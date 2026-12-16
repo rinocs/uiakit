@@ -152,6 +152,9 @@ func (s *server) widgetCORS(next http.Handler) http.Handler {
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}
+		if r.Method == http.MethodPost {
+			w.Header().Set("Access-Control-Expose-Headers", "X-Run-ID, X-Assistant-Version")
+		}
 		next.ServeHTTP(w, r)
 	})
 }

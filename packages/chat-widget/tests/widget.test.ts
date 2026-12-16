@@ -105,9 +105,9 @@ test('streams Markdown, renders authorized citations and deduplicates events', a
     title: 'Supporto',
     backend: backendOf([
       event('e1', 'agent.started', {}),
-      event('e2', 'response.delta', { text: 'Ciao **mondo** ' }),
-      event('e2', 'response.delta', { text: 'Ciao **mondo** ' }),
-      event('e3', 'response.delta', { text: '[fonte](https://example.com).' }),
+      event('e2', 'response.delta', { text: 'Ciao **' }),
+      event('e2', 'response.delta', { text: 'Ciao **' }),
+      event('e3', 'response.delta', { text: 'mondo** [fonte](https://example.com).' }),
       event('e4', 'response.completed', {
         text: 'Ciao **mondo** [fonte](https://example.com).',
         usage: {},

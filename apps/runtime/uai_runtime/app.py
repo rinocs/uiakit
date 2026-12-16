@@ -437,7 +437,8 @@ def from_env(*, directive_registry: DirectiveRegistry | None = None,
     elif model_provider == 'openai-compatible':
         provider_url = os.environ['MODEL_BASE_URL']
         provider = OpenAIProvider(provider_url, secret_from_env('MODEL_API_KEY') or '',
-                                  max_tokens=max_tokens)
+                                  max_tokens=max_tokens,
+                                  reasoning_effort=os.environ.get('MODEL_REASONING_EFFORT'))
         api_key_ref = 'MODEL_API_KEY'
     else:
         raise ValueError('invalid_model_provider')

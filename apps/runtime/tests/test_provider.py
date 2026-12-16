@@ -1,9 +1,11 @@
 import asyncio
+import json
 
 import httpx
 
 from uai_core.models import Message, ModelInput
 from uai_runtime.provider import OpenAIProvider
+from uai_runtime.provider_registry import registry
 
 
 BODY = (
@@ -16,14 +18,15 @@ BODY = (
 def collect(provider, seen):
     async def handler(request):
         seen['authorization'] = request.headers.get('authorization')
+        seen['payload'] = json.loads(request.content)
         return httpx.Response(200, headers={'content-type': 'text/event-stream'}, content=BODY)
 
     async def run():
         request = ModelInput(model='test', system_prompt='Helpful',
                              messages=(Message(role='user', content='Hi'),))
-        return [chunk async for chunk in OpenAIProvider(
-            'http://provider/v1', provider, transport=httpx.MockTransport(handler)
-        ).stream(request)]
+        adapter = registry.create('openai-compatible', 'http://provider/v1', provider, 1024,
+                                  httpx.MockTransport(handler))
+        return [chunk async for chunk in adapter.stream(request)]
 
     return asyncio.run(run())
 
@@ -39,6 +42,17 @@ def test_stream_sends_authorization_when_configured():
     seen = {}
     collect('secret', seen)
     assert seen['authorization'] == 'Bearer secret'
+
+
+def test_stream_sends_reasoning_effort_only_when_configured(monkeypatch):
+    seen = {}
+    monkeypatch.delenv('MODEL_REASONING_EFFORT', raising=False)
+    collect('', seen)
+    assert 'reasoning_effort' not in seen['payload']
+
+    monkeypatch.setenv('MODEL_REASONING_EFFORT', 'none')
+    collect('', seen)
+    assert seen['payload']['reasoning_effort'] == 'none'
 
 
 def test_stream_accumulates_tool_call_deltas():

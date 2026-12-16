@@ -1,3 +1,6 @@
+const codeFencePattern = /^```([A-Za-z0-9_-]*)\s*$/;
+const headingPattern = /^(#{1,3})\s+(.*)$/;
+
 /**
  * A deliberately small Markdown renderer that builds DOM nodes and never
  * interprets model output as HTML. Raw HTML in the source remains text.
@@ -14,7 +17,7 @@ export function renderMarkdown(source: string, document: Document): DocumentFrag
       continue;
     }
 
-    const fence = /^```([A-Za-z0-9_-]*)\s*$/.exec(line);
+    const fence = codeFencePattern.exec(line);
     if (fence) {
       const codeLines: string[] = [];
       index += 1;
@@ -32,7 +35,7 @@ export function renderMarkdown(source: string, document: Document): DocumentFrag
       continue;
     }
 
-    const heading = /^(#{1,3})\s+(.*)$/.exec(line);
+    const heading = headingPattern.exec(line);
     if (heading) {
       const element = document.createElement(`h${heading[1]?.length ?? 1}`);
       appendInline(element, heading[2] ?? '', document);
@@ -92,8 +95,8 @@ export function renderMarkdown(source: string, document: Document): DocumentFrag
       const current = lines[index] ?? '';
       if (
         current.trim() === '' ||
-        /^```/.test(current) ||
-        /^(#{1,3})\s+/.test(current) ||
+        codeFencePattern.test(current) ||
+        headingPattern.test(current) ||
         /^>\s?/.test(current) ||
         /^\s*[-*]\s+/.test(current) ||
         /^\s*\d+\.\s+/.test(current)
@@ -202,7 +205,8 @@ function appendInline(parent: Node, source: string, document: Document): void {
 function nextSpecialIndex(value: string): number {
   let best = -1;
   for (const token of ['`', '*', '[']) {
-    const index = value.indexOf(token);
+    // At index 0 the delimiter was already tried and is unfinished or literal.
+    const index = value.indexOf(token, 1);
     if (index !== -1 && (best === -1 || index < best)) best = index;
   }
   return best;

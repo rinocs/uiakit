@@ -1,12 +1,66 @@
+from functools import partial
 import json
 
+from fastapi.testclient import TestClient
 import httpx
 import pytest
 
+from examples.fastapi import app as example_app
 from examples.fastapi.setup_agent import create_agent, main
 
 
 ASSISTANT = '11111111-1111-4111-8111-111111111111'
+DEMO_LOGIN = ('student', 'test-password')
+
+
+@pytest.fixture
+def practice_app(monkeypatch):
+    variables = {
+        'WIDGET_DEMO_USERNAME': DEMO_LOGIN[0],
+        'WIDGET_DEMO_PASSWORD': DEMO_LOGIN[1],
+        'WIDGET_ORIGIN': 'http://localhost:8000',
+        'UAI_GATEWAY_URL': 'http://gateway.example',
+        'UAI_PUBLIC_GATEWAY_URL': 'http://gateway.example',
+        'UAI_API_KEY': 'test-gateway-key',
+        'UAI_ASSISTANT_ID': ASSISTANT,
+    }
+    for name, value in variables.items():
+        monkeypatch.setenv(name, value)
+    # The practice API can be tested before the browser assets are built.
+    monkeypatch.setattr(example_app, 'StaticFiles', partial(example_app.StaticFiles, check_dir=False))
+    with TestClient(example_app.create_app()) as client:
+        yield client
+
+
+def test_exercises_and_practice_page_require_login(practice_app):
+    assert practice_app.get('/').status_code == 401
+    assert practice_app.get('/api/exercises').status_code == 401
+    assert practice_app.post('/api/exercises/somma/check', json={'answer': '5/6'}).status_code == 401
+
+    page = practice_app.get('/', auth=DEMO_LOGIN)
+    assert page.status_code == 200
+    assert 'Laboratorio di frazioni' in page.text
+    assert '<uai-chat' in page.text
+    assert 'test-gateway-key' not in page.text
+    exercises = practice_app.get('/api/exercises', auth=DEMO_LOGIN).json()
+    assert {'id': 'somma', 'title': 'Somma', 'prompt': 'Quanto fa 1/2 + 1/3?'} in exercises
+    assert all(exercise.keys() == {'id', 'title', 'prompt'} for exercise in exercises)
+
+
+@pytest.mark.parametrize(('exercise', 'answer', 'status', 'correct'), [
+    ('somma', ' 10 / 12 ', 200, True),
+    ('differenza', '1/3', 200, False),
+    ('prodotto', '-1/-2', 200, True),
+    ('prodotto', '1', 200, False),
+    ('somma', '5/0', 422, None),
+    ('somma', '1/2 + 1/3', 422, None),
+    ('unknown', '5/6', 404, None),
+])
+def test_check_answer(practice_app, exercise, answer, status, correct):
+    response = practice_app.post(f'/api/exercises/{exercise}/check', json={'answer': answer}, auth=DEMO_LOGIN)
+    assert response.status_code == status
+    if status == 200:
+        assert response.json() == {'correct': correct}
 
 
 def test_setup_creates_dedicated_agent_with_selected_model():

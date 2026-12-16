@@ -34,6 +34,7 @@ optional trailing newline.
 | `MODEL_NAME` | `llama3.2:3b` | Model identifier sent to the provider |
 | `MODEL_API_KEY` | empty | Provider key; not required for Ollama |
 | `MODEL_MAX_TOKENS` | `1024` | Requested completion token limit |
+| `MODEL_REASONING_EFFORT` | empty | Optional `reasoning_effort` sent to OpenAI-compatible chat endpoints by this runtime. Use `none` on providers that accept it to disable reasoning |
 | `MODEL_CONTEXT_WINDOW` | empty | Optional context window used by budgets; empty means unknown |
 | `MODEL_TOOL_CALLING` | `false` | Enable only when the model supports OpenAI-compatible tool calls |
 | `MODEL_STRUCTURED_OUTPUT` | `false` | Enable only for JSON-schema structured output support |

@@ -5,7 +5,7 @@ Copy-paste examples for the public API, RAG, tools, widgets, SDKs and operations
 | To build | Start here |
 | --- | --- |
 | A basic conversational agent | [Create an assistant](#assistants), then [open a conversation and stream a response](#conversations-and-sse) |
-| An agent in a web application | [FastAPI study tutor](fastapi.md), with a dedicated assistant and embedded chat widget |
+| An agent in a web application | [FastAPI fractions lab](fastapi.md), with answer checking and an embedded tutor that knows the selected exercise |
 | An assistant that cites uploaded documents | [RAG with citations](#rag-with-citations) |
 | A Python plugin whose tool an agent can call | [Weather agent and trusted plugin](#weather-agent-and-trusted-plugin) |
 | A plugin in its own process | [Isolated HTTP plugin](#isolated-http-plugin) |

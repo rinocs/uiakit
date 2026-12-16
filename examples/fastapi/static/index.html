@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
-  <title>Tutor di studio · Universal AI Kit</title>
+  <title>Laboratorio di frazioni · Tutor di studio</title>
   <link rel="stylesheet" href="/static/style.css">
   <script type="importmap">
     {"imports":{"@universal-ai-kit/sdk":"/assets/sdk/index.js"}}
@@ -14,26 +14,30 @@
 <body>
   <main>
     <section class="intro" aria-labelledby="title">
-      <h1 id="title">Facciamo chiarezza.</h1>
-      <p class="lead">Un argomento alla volta, con il tuo tutor di studio.</p>
-      <p>Racconta cosa stai studiando e da dove vuoi partire. Il tutor ti aiuta con spiegazioni, esempi ed esercizi su misura.</p>
-      <h2>Da dove iniziamo?</h2>
-      <ul class="examples">
-        <li>«Spiegami le frazioni come se avessi 12 anni.»</li>
-        <li>«Fammi una domanda sulla Rivoluzione francese.»</li>
-        <li>«Aiutami a capire questo codice Python.»</li>
-      </ul>
-      <p class="note">Il tutor può commettere errori: verifica le informazioni importanti. La memoria vale per questa conversazione; ricaricando la pagina ne inizi una nuova.</p>
+      <h1 id="title">Laboratorio di frazioni</h1>
+      <p class="lead">Scegli un esercizio, prova a risolverlo e chiedi un indizio al tutor se ti blocchi.</p>
+      <form id="exercise-form">
+        <fieldset id="exercise-fields" disabled>
+          <label for="exercise">Esercizio</label>
+          <select id="exercise"></select>
+          <p id="exercise-prompt">Caricamento degli esercizi…</p>
+          <label for="answer">La tua risposta</label>
+          <div class="answer-row">
+            <input id="answer" placeholder="Es. 2/3" maxlength="40" aria-describedby="exercise-prompt" required autocomplete="off">
+            <button type="submit">Verifica</button>
+          </div>
+        </fieldset>
+        <p id="exercise-result" role="status"></p>
+      </form>
     </section>
     <section class="conversation" aria-label="Conversazione con il tutor">
       <div class="connection">
         <p id="status" role="status">Connessione al tutor…</p>
         <button id="retry" type="button" hidden>Riprova</button>
       </div>
-      <uai-chat id="chat" title="Il tuo tutor" placeholder="Cosa vuoi capire oggi?" theme="light" hidden></uai-chat>
+      <uai-chat id="chat" title="Il tuo tutor" placeholder="Mi dai un indizio?" theme="light" hidden></uai-chat>
       <noscript>Attiva JavaScript per parlare con il tutor.</noscript>
     </section>
-    <footer>App di esempio con Universal AI Kit · FastAPI e widget condiviso</footer>
   </main>
 </body>
 </html>

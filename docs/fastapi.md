@@ -4,9 +4,10 @@
 
 ## Run the repository example
 
-For a complete app with its own Italian study tutor, follow
-`examples/fastapi/README.md` in the repository. It includes a one-time
-`python -m examples.fastapi.setup_agent` command that creates a dedicated
+For a complete Italian fractions lab, follow `examples/fastapi/README.md`
+in the repository. FastAPI checks answers with exact fractions, and the embedded
+tutor receives the selected exercise with each chat message. Run
+`python -m examples.fastapi.setup_agent` once to create a dedicated
 assistant using your selected `UAI_MODEL`. The page below uses that assistant,
 or any existing assistant UUID configured by the host.
 

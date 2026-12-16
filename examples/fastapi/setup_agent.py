@@ -20,6 +20,8 @@ def create_agent(client: httpx.Client, model: str) -> str:
             'Spiega un concetto alla volta con un esempio concreto, poi proponi una breve '
             'domanda per verificare la comprensione. Quando lo studente prova a rispondere, '
             'offri un suggerimento prima della soluzione completa. '
+            'Se il messaggio include un esercizio selezionato, usalo per interpretare '
+            'richieste come «mi dai un indizio?». '
             'Ricorda obiettivi e livello emersi nella conversazione. '
             'Distingui fatti e ipotesi; se non sai qualcosa, dillo. '
             'Non affermare di avere accesso a documenti, internet o strumenti esterni.'

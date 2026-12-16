@@ -30,7 +30,7 @@ async def _bounded_lines(response: httpx.Response) -> AsyncIterator[str]:
 
 class OpenAIProvider:
     def __init__(self, base_url: str, api_key: str, *, transport: httpx.AsyncBaseTransport | None = None,
-                 max_tokens: int = 1024):
+                 max_tokens: int = 1024, reasoning_effort: str | None = None):
         self.base_url = base_url.rstrip('/')
         self.api_key = api_key
         self.transport = transport
@@ -40,6 +40,7 @@ class OpenAIProvider:
         if url.scheme not in ("http", "https") or not url.host or url.userinfo:
             raise ValueError("Invalid model base URL")
         self.max_tokens = max_tokens
+        self.reasoning_effort = reasoning_effort
 
     async def stream(self, request: ModelInput) -> AsyncIterator[ModelChunk]:
         provider_messages = getattr(request, 'provider_messages', ())
@@ -48,6 +49,8 @@ class OpenAIProvider:
                     + [m.model_dump() for m in request.messages])
         payload = {'model': request.model, 'messages': messages, 'stream': True,
                    'max_tokens': self.max_tokens, 'stream_options': {'include_usage': True}}
+        if self.reasoning_effort:
+            payload['reasoning_effort'] = self.reasoning_effort
         tools = getattr(request, 'tools', ())
         if tools:
             payload['tools'] = list(tools)

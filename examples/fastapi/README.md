@@ -1,9 +1,9 @@
-# Tutor di studio
+# Laboratorio di frazioni
 
-Una piccola app web con un agente Universal AI Kit dedicato. Il tutor risponde
-in italiano, spiega un concetto alla volta e propone domande di verifica.
-Il kit gestisce esecuzione, memoria della conversazione e streaming; FastAPI
-gestisce il login e rilascia al browser solo un token temporaneo del widget.
+Una piccola app web per fare pratica con le frazioni. FastAPI serve gli esercizi e
+verifica le risposte con aritmetica esatta. Il tutor di Universal AI Kit risponde
+in italiano e riceve il testo dell'esercizio selezionato insieme a ogni domanda.
+Il kit gestisce la conversazione e trasmette le risposte in streaming.
 
 ## Avvio
 
@@ -19,7 +19,8 @@ npm ci --prefix packages/chat-widget
 npm --prefix packages/chat-widget run build
 ```
 
-Configura gli indirizzi e la chiave **del gateway**, non quella del provider:
+Configura gli indirizzi e la chiave **del gateway**. Se il kit usa una porta
+diversa, sostituisci `8080` con il valore di `UAI_PORT` nel suo `.env`.
 
 ```sh
 export UAI_GATEWAY_URL=http://localhost:8080
@@ -52,7 +53,7 @@ export UAI_MODEL='<id esatto di un modello con chat e streaming>'
 .venv/bin/python -m examples.fastapi.setup_agent
 ```
 
-Il comando stampa solo l'UUID del nuovo agente. Copialo e avvia l'app:
+Il comando stampa l'UUID del nuovo agente. Avvia l'app con quell'UUID:
 
 ```sh
 export UAI_ASSISTANT_ID='<UUID appena stampato>'
@@ -60,19 +61,36 @@ export UAI_ASSISTANT_ID='<UUID appena stampato>'
   --host 127.0.0.1 --port 8000
 ```
 
-Apri **http://localhost:8000** e inserisci le credenziali scelte.
-Prova: «Spiegami le frazioni come se avessi 12 anni».
+Apri **http://localhost:8000** e inserisci le credenziali scelte. Seleziona
+**Somma**, scrivi «Mi dai un indizio?» nella chat e verifica `10/12` nel
+laboratorio. FastAPI accetta anche le frazioni equivalenti come `5/6`.
+Cambia esercizio e chiedi un altro indizio nella stessa chat.
 
 La creazione è esplicita: ogni esecuzione di `setup_agent` crea un nuovo agente.
 Riutilizza lo stesso `UAI_ASSISTANT_ID` ai successivi avvii. Per la creazione serve
 `assistants:write`; l'app richiede `conversations:write` e `widget-tokens:write`.
 La chiave amministrativa iniziale del kit permette entrambe le operazioni.
 
+## Prova dalla rete locale
+
+Per una demo sulla LAN, avvia Uvicorn con `--host <IP-LAN>` e imposta
+`WIDGET_ORIGIN=http://<IP-LAN>:8000`. Aggiungi la stessa origine a
+`UAI_WIDGET_ORIGINS`. Nel `.env` del kit usa `UAI_BIND_ADDRESS=<IP-LAN>` e
+ricrea il gateway. Imposta `UAI_PUBLIC_GATEWAY_URL=http://<IP-LAN>:8080`
+usando la porta effettiva del gateway. Se FastAPI gira sullo stesso host, usa
+il medesimo indirizzo in `UAI_GATEWAY_URL` oppure un indirizzo interno raggiungibile.
+
+Apri `http://<IP-LAN>:8000` dal dispositivo sulla stessa rete. HTTP Basic invia
+le credenziali senza cifratura su HTTP. Usa credenziali dedicate alla demo.
+
 ## Come funziona
 
-- `setup_agent.py`: definisce nome, istruzioni, memoria e limiti dell'agente.
-- `app.py`: login HTTP Basic, pagina e router `uai_fastapi.create_widget_router`.
-- `static/`: pagina in italiano e widget `<uai-chat>` condiviso, senza framework UI aggiuntivi.
+- `exercises.py` definisce gli esercizi e legge le risposte come `fractions.Fraction`.
+- `app.py` protegge la pagina e le API con HTTP Basic. Il router
+  `uai_fastapi.create_widget_router` apre la conversazione e rilascia al browser un
+  token temporaneo. Le soluzioni degli esercizi restano lato server.
+- `static/` usa il widget condiviso `<uai-chat>`. Il suo backend JavaScript
+  aggiunge il testo dell’esercizio alla domanda e la invia al gateway con l’SDK TypeScript.
 
 Ogni caricamento crea una conversazione nuova; il token dura 15 minuti. Per
 continuare dopo la scadenza, ricarica la pagina. La memoria rimane nel kit, ma

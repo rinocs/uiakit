@@ -147,6 +147,19 @@ func TestWidgetCORSAndRateLimit(t *testing.T) {
 	}
 }
 
+func TestWidgetCORSExposesStreamHeaders(t *testing.T) {
+	_, s := widgetSetup(t, 100)
+	handler := s.widgetCORS(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("X-Run-ID", "run-id")
+		w.Header().Set("X-Assistant-Version", "1")
+	}))
+	path := "/v1/conversations/" + testConversationID + "/messages"
+	w := widgetRequest(handler, "POST", path, testWidgetOrigin, "", "{}")
+	if w.Header().Get("Access-Control-Expose-Headers") != "X-Run-ID, X-Assistant-Version" {
+		t.Fatalf("POST response did not expose stream headers: %v", w.Header())
+	}
+}
+
 func TestWidgetMintRejectsUnlistedOriginAndLongTTL(t *testing.T) {
 	_, s := widgetSetup(t, 100)
 	bodies := []string{

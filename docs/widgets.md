@@ -91,6 +91,8 @@ Vary: Origin
 An origin not in the allowlist receives `403 origin_forbidden` and no CORS header.
 Preflight does not authenticate: the allowlist is the barrier; the actual request
 also checks the token binding.
+Message POST responses to allowed origins expose `X-Run-ID` and
+`X-Assistant-Version` so the browser SDK can read the stream metadata.
 
 ## Revocation and rate limits
 
