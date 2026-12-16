@@ -15,8 +15,9 @@ var ErrTooManyProfiles = errors.New("too_many_profiles")
 var ErrExportTooLarge = errors.New("export_too_large")
 
 type Message struct {
-	Role    string `json:"role"`
-	Content string `json:"content"`
+	Role      string          `json:"role"`
+	Content   string          `json:"content"`
+	Citations json.RawMessage `json:"citations,omitempty"`
 }
 type Event struct {
 	ID            string          `json:"event_id"`
@@ -138,7 +139,7 @@ type DocumentStore interface {
 // Store is the gateway persistence boundary; all idempotency and conversation
 // concurrency decisions belong to Start's transaction, not HTTP process memory.
 type AgentRunStore interface {
-	AgentRuns(context.Context) ([]AgentRun, error)
+	AgentRuns(context.Context, agentRunListOptions) ([]AgentRun, error)
 	AgentRun(context.Context, string) (AgentRun, error)
 	CancelAgentRun(context.Context, string) (AgentRun, error)
 }

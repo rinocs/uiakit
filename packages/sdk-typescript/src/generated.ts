@@ -292,6 +292,7 @@ export interface MemoryConfig {
 export interface Message {
   role: "user" | "assistant";
   content: string;
+  citations?: Array<Citation>;
 }
 
 export interface MessageInput {

@@ -55,8 +55,7 @@
   {#if data.setup && data.messages.length === 0}
     <p class="notice">Fai una domanda a cui risponde uno dei documenti caricati. Apri la fonte sotto la risposta per leggere il passaggio citato.</p>
   {/if}
-  <PlaygroundChat
-    conversationId={data.conversationId}
-    initialMessages={data.messages}
-  />
+  {#key data.conversationId}
+    <PlaygroundChat conversationId={data.conversationId} initialMessages={data.messages} />
+  {/key}
 {/if}

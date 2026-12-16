@@ -18,12 +18,14 @@ export const load = async ({ params, locals }) => {
   try {
     const [messages, runs] = await Promise.all([
       client.conversations.messages(params.id),
-      client.agentRuns.list(),
+      locals.session!.principal.scopes.includes('agent-runs:read')
+        ? client.agentRuns.list({ conversationId: params.id, limit: 10 })
+        : null,
     ]);
     return {
       conversationId: params.id,
       messages,
-      runs: runs.filter((run) => run.conversation_id === params.id),
+      runs,
       principal: locals.session!.principal,
     };
   } catch (cause) {

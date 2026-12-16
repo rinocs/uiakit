@@ -341,9 +341,13 @@ final class Client
     }
 
     /** @return list<array<string, mixed>> */
-    public function listAgentRuns(): array
+    public function listAgentRuns(?string $conversationId = null, ?string $before = null, ?int $limit = null): array
     {
-        return $this->request('listAgentRuns');
+        return $this->request('listAgentRuns', query: array_filter([
+            'conversation_id' => $conversationId,
+            'before' => $before,
+            'limit' => $limit,
+        ], static fn ($value): bool => $value !== null));
     }
 
     /** @return array<string, mixed> */

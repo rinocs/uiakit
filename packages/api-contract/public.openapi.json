@@ -3443,6 +3443,34 @@
       "get": {
         "operationId": "listAgentRuns",
         "summary": "List agent runs owned by the principal",
+        "parameters": [
+          {
+            "name": "conversation_id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "description": "Return older runs after this boundary. Use the last returned created_at and id, joined by a comma. Ties are ordered by ascending id.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 200
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Success",
@@ -3469,6 +3497,16 @@
           },
           "403": {
             "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid run filter",
             "content": {
               "application/json": {
                 "schema": {
@@ -4980,6 +5018,13 @@
           },
           "content": {
             "type": "string"
+          },
+          "citations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Citation"
+            },
+            "description": "Source references from the completed assistant response, when available."
           }
         },
         "required": [

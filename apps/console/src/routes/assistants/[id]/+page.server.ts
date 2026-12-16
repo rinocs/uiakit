@@ -49,9 +49,9 @@ export const actions = {
     };
     const directives = directivesFrom(data.get('directives'));
     if (!values.name || values.name.length > 200 || !values.model || values.system_prompt.length > 16000 || directives === null) {
-      return fail(422, { error: 'Nome, modello o direttive non validi.', values });
+      return fail(422, { error: 'Nome, modello o direttive non validi.', values, ifMatch, conflict: false });
     }
-    if (settings.error) return fail(422, { error: settings.error, values });
+    if (settings.error) return fail(422, { error: settings.error, values, ifMatch, conflict: false });
     const patch: AssistantPatch = {
       ...settings.patch,
       name: values.name,
@@ -66,7 +66,8 @@ export const actions = {
       throw redirect(303, `/assistants/${params.id}`);
     } catch (cause) {
       if (isRedirect(cause)) throw cause;
-      return fail(statusOf(cause), { error: gatewayMessage(cause), values });
+      const status = statusOf(cause);
+      return fail(status, { error: gatewayMessage(cause), values, ifMatch, conflict: status === 412 });
     }
   },
 };

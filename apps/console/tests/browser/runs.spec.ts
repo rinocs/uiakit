@@ -48,7 +48,8 @@ test('interrupted stream is not success and replay completes with the same idemp
   await expect(page.getByText(/incompleta/i).first()).toBeVisible();
   await page.getByRole('button', { name: 'Riprova con la stessa richiesta' }).click();
   await expect(page.getByText('Completato', { exact: true })).toBeVisible();
-  await expect(page.locator('.playground-messages article[data-role="assistant"] .message-text').last()).toHaveText('Risposta completa');
+  await expect(page.locator('.playground-messages article[data-role="assistant"] .message-text')).toHaveText(['Risposta completa']);
+  await expect(page.locator('.playground-messages article[data-role="user"]')).toHaveCount(1);
 });
 
 test('cancel aborts the stream and does not show success', async ({ page }) => {

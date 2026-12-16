@@ -1,4 +1,6 @@
 <script lang="ts">
+  import CitationLinks from '$lib/CitationLinks.svelte';
+
   let { data, form } = $props();
 </script>
 
@@ -13,7 +15,9 @@
   </div>
   <div class="head-actions">
     <a class="button secondary" href={`/playground?conversation=${data.conversationId}`}>Apri playground</a>
-    <a class="button secondary" href={`/runs?conversation=${data.conversationId}`}>Run collegati</a>
+    {#if data.runs}
+      <a class="button secondary" href={`/runs?conversation=${data.conversationId}`}>Tutti i run collegati</a>
+    {/if}
   </div>
 </header>
 
@@ -39,12 +43,14 @@
       <li class="message" data-role={message.role}>
         <strong>{message.role === 'assistant' ? 'Assistente' : 'Utente'}</strong>
         <div class="message-text">{message.content}</div>
+        <CitationLinks citations={message.citations} />
       </li>
     {/each}
   </ol>
 {/if}
 
-<h2>Run</h2>
+{#if data.runs}
+<h2>Run recenti</h2>
 {#if data.runs.length === 0}
   <p class="empty">Nessun run per questa conversazione.</p>
 {:else}
@@ -58,4 +64,5 @@
       </li>
     {/each}
   </ul>
+{/if}
 {/if}

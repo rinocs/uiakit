@@ -1,4 +1,5 @@
 import { fail, redirect } from '@sveltejs/kit';
+import type { Message } from '@universal-ai-kit/sdk';
 import { documentSetup } from '$lib/document-assistant';
 import { clientFor, gatewayMessage } from '$lib/server/gateway';
 
@@ -8,7 +9,7 @@ export const load = async ({ locals, url }) => {
   try {
     const assistants = await client.assistants.list();
     const conversationId = url.searchParams.get('conversation') ?? '';
-    let messages: Array<{ role: string; content: string }> = [];
+    let messages: Message[] = [];
     let conversationError: string | null = null;
     if (conversationId) {
       try {

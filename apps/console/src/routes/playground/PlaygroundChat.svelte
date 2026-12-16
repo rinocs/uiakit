@@ -1,10 +1,11 @@
 <script lang="ts">
   import { SSEDecoder } from '@universal-ai-kit/sdk';
-  import type { Citation, RuntimeEvent } from '@universal-ai-kit/sdk';
+  import type { Citation, Message, RuntimeEvent } from '@universal-ai-kit/sdk';
+  import CitationLinks from '$lib/CitationLinks.svelte';
 
   interface Props {
     conversationId: string;
-    initialMessages?: Array<{ role: string; content: string }>;
+    initialMessages?: Message[];
   }
 
   interface UiMessage {
@@ -21,6 +22,7 @@
     initialMessages.map((message) => ({
       role: message.role === 'assistant' ? 'assistant' : 'user',
       text: message.content,
+      citations: message.citations,
     })),
   );
   let input = $state('');
@@ -29,21 +31,23 @@
   let runId = $state('');
   let waitingApproval = $state(false);
   let usage = $state<Record<string, number> | null>(null);
-  let lastRequest = $state<{ content: string; key: string } | null>(null);
+  let lastRequest = $state<{ content: string; key: string; assistantIndex: number } | null>(null);
   let controller: AbortController | undefined;
 
-  async function send(content = input, key = newKey(), appendUser = true): Promise<void> {
+  async function send(content = input, retryRequest?: NonNullable<typeof lastRequest>): Promise<void> {
     const trimmed = content.trim();
     if (!trimmed || sending) return;
-    if (appendUser) {
+    if (!retryRequest) {
       messages = [...messages, { role: 'user', text: trimmed }];
       input = '';
     }
-    lastRequest = { content: trimmed, key };
-    const assistantIndex = messages.length;
-    messages = [...messages, { role: 'assistant', text: '', status: 'streaming' }];
+    const key = retryRequest?.key ?? newKey();
+    const assistantIndex = retryRequest?.assistantIndex ?? messages.length;
+    lastRequest = { content: trimmed, key, assistantIndex };
+    messages[assistantIndex] = { role: 'assistant', text: '', status: 'streaming' };
     const assistant = messages[assistantIndex]!;
     sending = true;
+    runId = '';
     waitingApproval = false;
     usage = null;
     status = 'Sto rispondendo…';
@@ -157,7 +161,7 @@
   }
 
   function retry(): void {
-    if (lastRequest) void send(lastRequest.content, lastRequest.key, false);
+    if (lastRequest) void send(lastRequest.content, lastRequest);
   }
 
   function cancel(): void {
@@ -191,21 +195,7 @@
           <div class="message-text">{message.text}</div>
         {:else}
           <div class="message-text">{message.text}</div>
-          {#if message.citations && message.citations.length > 0}
-            <ul class="citations" aria-label="Citazioni">
-              {#each message.citations as citation (citation.citation_id)}
-                <li>
-                  <a
-                    href={`/knowledge-bases/${citation.knowledge_base_id}/documents/${citation.document_id}?chunk=${citation.chunk_id}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    Fonte {citation.document_id.slice(0, 8)}{citation.page ? `, p. ${citation.page}` : ''}
-                  </a>
-                </li>
-              {/each}
-            </ul>
-          {/if}
+          <CitationLinks citations={message.citations} />
           {#if message.error}
             <div class="error" role={message.status === 'failed' || message.status === 'incomplete' ? 'alert' : 'status'}>
               {message.error}

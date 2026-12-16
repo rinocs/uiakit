@@ -72,8 +72,27 @@ type ConversationInput struct {
 }
 
 type Message struct {
-	Role    string `json:"role"`
-	Content string `json:"content"`
+	Role      string     `json:"role"`
+	Content   string     `json:"content"`
+	Citations []Citation `json:"citations,omitempty"`
+}
+
+type Citation struct {
+	CitationID      string `json:"citation_id"`
+	ChunkID         string `json:"chunk_id"`
+	KnowledgeBaseID string `json:"knowledge_base_id"`
+	DocumentID      string `json:"document_id"`
+	DocumentHash    string `json:"document_hash"`
+	DocumentVersion int    `json:"document_version"`
+	Page            int    `json:"page"`
+	Start           int    `json:"start"`
+	End             int    `json:"end"`
+}
+
+type AgentRunListOptions struct {
+	ConversationID string
+	Before         string
+	Limit          int
 }
 
 type MessageInput struct {

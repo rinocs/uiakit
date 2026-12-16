@@ -307,6 +307,7 @@ function principal(key) {
         'tools:read', 'plugins:read', 'plugins:write',
         'approvals:read', 'approvals:write',
         'audit:read', 'credentials:read', 'credentials:write',
+        'agent-runs:read', 'agent-runs:write',
         'providers:read', 'providers:write',
       ],
     };
@@ -565,13 +566,20 @@ const server = createServer(async (request, response) => {
     const key = request.headers['idempotency-key'] || 'live-key';
     const runId = '00000000-0000-4000-8000-000000000199';
     sseHeaders(response, runId);
-    const userMessages = liveMessages.get(conversationId) ?? [];
-    liveMessages.set(conversationId, [...userMessages, { role: 'user', content: input.content }]);
+    function complete(eventId, payload) {
+      const history = liveMessages.get(conversationId) ?? [];
+      liveMessages.set(conversationId, [
+        ...history,
+        { role: 'user', content: input.content },
+        { role: 'assistant', content: payload.text, citations: payload.citations },
+      ]);
+      writeSSE(response, eventId, 'response.completed', payload);
+    }
 
     if (documentConversations.has(conversationId)) {
       const source = chunks.find((chunk) => documentConversations.get(conversationId).includes(chunk.knowledge_base_id));
       writeSSE(response, 'document-1', 'agent.started', {});
-      writeSSE(response, 'document-2', 'response.completed', {
+      complete('document-2', {
         text: source ? `${source.text} [C1]` : 'Nessuna fonte trovata.',
         citations: source ? [{ ...source, citation_id: 'C1' }] : [],
       });
@@ -583,7 +591,7 @@ const server = createServer(async (request, response) => {
       writeSSE(response, 'dup-1', 'agent.started', {});
       writeSSE(response, 'dup-2', 'response.delta', { text: 'Ciao' });
       writeSSE(response, 'dup-2', 'response.delta', { text: 'Ciao' });
-      writeSSE(response, 'dup-3', 'response.completed', { text: 'Ciao', usage: { input_tokens: 1, output_tokens: 1 } });
+      complete('dup-3', { text: 'Ciao', usage: { input_tokens: 1, output_tokens: 1 } });
       response.end();
       return;
     }
@@ -599,7 +607,7 @@ const server = createServer(async (request, response) => {
       writeSSE(response, 'rep-1', 'agent.started', {});
       writeSSE(response, 'rep-2', 'response.delta', { text: 'Risposta' });
       if (count > 1) {
-        writeSSE(response, 'rep-3', 'response.completed', { text: 'Risposta completa', usage: { input_tokens: 2, output_tokens: 2 } });
+        complete('rep-3', { text: 'Risposta completa', usage: { input_tokens: 2, output_tokens: 2 } });
       }
       response.end();
       return;
@@ -616,7 +624,7 @@ const server = createServer(async (request, response) => {
     }
     writeSSE(response, 'live-1', 'agent.started', {});
     writeSSE(response, 'live-2', 'response.delta', { text: 'Ciao dal mock' });
-    writeSSE(response, 'live-3', 'response.completed', {
+    complete('live-3', {
       text: 'Ciao dal mock',
       usage: { input_tokens: 3, output_tokens: 4 },
       citations: [{
@@ -636,7 +644,14 @@ const server = createServer(async (request, response) => {
   }
 
   if (request.method === 'GET' && url.pathname === '/v1/agent-runs') {
-    return send(response, 200, runs);
+    const conversation = url.searchParams.get('conversation_id');
+    const [beforeTime, beforeId] = (url.searchParams.get('before') ?? '').split(',');
+    const limit = Number(url.searchParams.get('limit') ?? 200);
+    const visible = runs.filter((run) =>
+      (!conversation || run.conversation_id === conversation)
+      && (!beforeTime || run.created_at < beforeTime || (run.created_at === beforeTime && run.id > beforeId))
+    );
+    return send(response, 200, visible.slice(0, limit));
   }
   const runMatch = url.pathname.match(/^\/v1\/agent-runs\/([^/]+)(\/cancel)?$/);
   if (runMatch) {

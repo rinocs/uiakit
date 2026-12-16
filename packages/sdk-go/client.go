@@ -427,8 +427,22 @@ func (c *Client) CancelDocumentJob(ctx context.Context, id string) (*DocumentJob
 }
 
 func (c *Client) ListAgentRuns(ctx context.Context) ([]AgentRun, error) {
+	return c.ListAgentRunsWithOptions(ctx, AgentRunListOptions{})
+}
+
+func (c *Client) ListAgentRunsWithOptions(ctx context.Context, options AgentRunListOptions) ([]AgentRun, error) {
+	query := url.Values{}
+	if options.ConversationID != "" {
+		query.Set("conversation_id", options.ConversationID)
+	}
+	if options.Before != "" {
+		query.Set("before", options.Before)
+	}
+	if options.Limit != 0 {
+		query.Set("limit", strconv.Itoa(options.Limit))
+	}
 	var out []AgentRun
-	if err := c.doJSON(ctx, "listAgentRuns", nil, nil, nil, &out, nil); err != nil {
+	if err := c.doJSON(ctx, "listAgentRuns", nil, query, nil, &out, nil); err != nil {
 		return nil, err
 	}
 	return out, nil

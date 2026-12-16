@@ -98,7 +98,11 @@ func (s *PostgresStore) Messages(ctx context.Context, id string) ([]Message, err
 			return nil, ErrNotFound
 		}
 	}
-	rows, e := s.pool.Query(ctx, `SELECT m.role,m.content FROM messages m JOIN agent_runs r ON r.id=m.run_id WHERE m.conversation_id=$1 AND r.status='completed' ORDER BY m.sequence`, id)
+	rows, e := s.pool.Query(ctx, `SELECT m.role,m.content,
+		CASE WHEN m.role='assistant' AND jsonb_typeof(r.events->-1->'payload'->'citations')='array'
+			THEN NULLIF(r.events->-1->'payload'->'citations','[]'::jsonb) END
+		FROM messages m JOIN agent_runs r ON r.id=m.run_id
+		WHERE m.conversation_id=$1 AND r.status='completed' ORDER BY m.sequence`, id)
 	if e != nil {
 		return nil, e
 	}
@@ -106,7 +110,7 @@ func (s *PostgresStore) Messages(ctx context.Context, id string) ([]Message, err
 	out := []Message{}
 	for rows.Next() {
 		var m Message
-		if e := rows.Scan(&m.Role, &m.Content); e != nil {
+		if e := rows.Scan(&m.Role, &m.Content, &m.Citations); e != nil {
 			return nil, e
 		}
 		out = append(out, m)

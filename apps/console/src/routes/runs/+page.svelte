@@ -1,5 +1,12 @@
 <script lang="ts">
   let { data } = $props();
+
+  function runsUrl(before?: string) {
+    const query = new URLSearchParams();
+    if (data.conversation) query.set('conversation', data.conversation);
+    if (before) query.set('before', before);
+    return query.size ? `/runs?${query}` : '/runs';
+  }
 </script>
 
 <svelte:head>
@@ -44,4 +51,10 @@
       {/each}
     </tbody>
   </table>
+{/if}
+{#if data.before || data.next}
+  <nav class="head-actions" aria-label="Pagine dei run">
+    {#if data.before}<a class="button secondary" href={runsUrl()}>Run più recenti</a>{/if}
+    {#if data.next}<a class="button secondary" href={runsUrl(data.next)}>Run precedenti</a>{/if}
+  </nav>
 {/if}

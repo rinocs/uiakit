@@ -21,11 +21,15 @@ func scanAgentRun(row interface{ Scan(...any) error }) (AgentRun, error) {
 	return run, e
 }
 
-func (s *PostgresStore) AgentRuns(ctx context.Context) ([]AgentRun, error) {
+func (s *PostgresStore) AgentRuns(ctx context.Context, options agentRunListOptions) ([]AgentRun, error) {
 	rows, e := s.pool.Query(ctx, `SELECT `+agentRunColumns+`
 		FROM agent_runs r JOIN conversations c ON c.id=r.conversation_id
-		WHERE c.owner_id=$1 OR $2 ORDER BY r.created_at DESC,r.id LIMIT 200`,
-		currentPrincipal(ctx).ID, currentPrincipal(ctx).isAdmin())
+		WHERE (c.owner_id=$1 OR $2) AND ($3='' OR r.conversation_id=NULLIF($3,'')::uuid)
+		  AND ($4::timestamptz IS NULL OR r.created_at < $4 OR
+		       (r.created_at=$4 AND r.id > NULLIF($5,'')::uuid))
+		ORDER BY r.created_at DESC,r.id LIMIT $6`,
+		currentPrincipal(ctx).ID, currentPrincipal(ctx).isAdmin(), options.ConversationID,
+		options.BeforeTime, options.BeforeID, options.Limit)
 	if e != nil {
 		return nil, e
 	}

@@ -39,6 +39,13 @@ assert frames[-1]['event_type'] == 'response.completed', frames[-1]
 payload = frames[-1]['payload']
 assert '[C1]' in payload['text'] and payload['citations'], payload
 assert payload['citations'][0]['citation_id'] == 'C1'
+status, _, raw = request('/v1/conversations/' + conversation + '/messages')
+assert status == 200, (status, raw)
+messages = json.loads(raw)
+assert messages == [
+    {'role': 'user', 'content': 'What does the document say?'},
+    {'role': 'assistant', 'content': payload['text'], 'citations': payload['citations']},
+], messages
 status, _, raw = request('/v1/knowledge-bases/' + kb + '/export')
 assert status == 200, (status, raw)
 export = json.loads(raw)

@@ -342,7 +342,9 @@ func (*memoryStore) RotateCredential(context.Context, string, string, time.Time)
 }
 func (*memoryStore) RevokeCredential(context.Context, string) error { return nil }
 
-func (*memoryStore) AgentRuns(context.Context) ([]AgentRun, error) { return []AgentRun{}, nil }
+func (*memoryStore) AgentRuns(context.Context, agentRunListOptions) ([]AgentRun, error) {
+	return []AgentRun{}, nil
+}
 func (*memoryStore) AgentRun(context.Context, string) (AgentRun, error) {
 	return AgentRun{}, ErrNotFound
 }

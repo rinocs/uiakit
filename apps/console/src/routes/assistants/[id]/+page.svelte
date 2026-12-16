@@ -51,7 +51,7 @@
   <div class="panel">
     <h2>Configurazione</h2>
     <form method="POST" action="?/update">
-      <input type="hidden" name="ifMatch" value={JSON.stringify(String(assistant.version))} />
+      <input type="hidden" name="ifMatch" value={form?.ifMatch ?? JSON.stringify(String(assistant.version))} />
 
       <label for="name">Nome</label>
       <input id="name" name="name" maxlength="200" required value={values.name} disabled={data.principal.role === 'reader'} />
@@ -105,9 +105,12 @@
       <p class="hint">Il salvataggio crea una nuova versione; i run già avviati mantengono la loro.</p>
 
       {#if data.principal.role !== 'reader'}
-        <button type="submit">Salva nuova versione</button>
+        <button type="submit" disabled={form?.conflict}>Salva nuova versione</button>
       {/if}
-      {#if form?.error}
+      {#if form?.conflict}
+        <p class="error" role="alert">L’assistente è stato modificato mentre lo stavi editando. Copia le modifiche che vuoi conservare, poi carica la versione corrente e riapplicale.</p>
+        <a href={`/assistants/${assistant.id}`} data-sveltekit-reload>Carica la versione corrente</a>
+      {:else if form?.error}
         <p class="error" role="alert">{form.error}</p>
       {/if}
     </form>

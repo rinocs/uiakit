@@ -47,6 +47,32 @@ test('reader sees read-only controls and cannot submit changes', async ({ page }
   await expect(page.locator('form[action="?/create"]')).toHaveCount(0);
 });
 
+test('a stale draft retains its version and cannot overwrite a concurrent save', async ({ page, context }) => {
+  await login(page, 'admin-key');
+  await page.getByRole('link', { name: 'Assistenti', exact: true }).click();
+  await page.locator('#name').fill('Assistente concorrente');
+  await page.locator('#model').selectOption('test-model');
+  await page.getByRole('button', { name: 'Crea assistente' }).click();
+  await expect(page).toHaveURL(/\/assistants\/[^/]+$/);
+
+  const second = await context.newPage();
+  await second.goto(page.url());
+  await second.locator('#system_prompt').fill('Bozza dalla seconda scheda.');
+
+  await page.locator('#name').fill('Nome salvato nella prima scheda');
+  await page.getByRole('button', { name: 'Salva nuova versione' }).click();
+  await expect(page.getByText('Assistente · v2')).toBeVisible();
+
+  await second.getByRole('button', { name: 'Salva nuova versione' }).click();
+  await expect(second.getByRole('alert')).toContainText('L’assistente è stato modificato');
+  await expect(second.locator('#system_prompt')).toHaveValue('Bozza dalla seconda scheda.');
+  await expect(second.locator('input[name=ifMatch]')).toHaveValue('"1"');
+  await expect(second.getByRole('button', { name: 'Salva nuova versione' })).toBeDisabled();
+  await second.getByRole('link', { name: 'Carica la versione corrente' }).click();
+  await expect(second.locator('#name')).toHaveValue('Nome salvato nella prima scheda');
+  await expect(second.getByRole('button', { name: 'Salva nuova versione' })).toBeEnabled();
+});
+
 test('widget tokens are rejected from the console', async ({ page }) => {
   await login(page, 'widget-key');
   await expect(page.getByRole('alert')).toContainText('token widget');

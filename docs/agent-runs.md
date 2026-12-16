@@ -26,12 +26,17 @@ Scope `agent-runs:read` / `agent-runs:write`; ownership via conversation
 
 | Method | Path | Effect |
 | --- | --- | --- |
-| GET | `/v1/agent-runs` | Last 200 accessible runs |
+| GET | `/v1/agent-runs` | Up to 200 accessible runs, optionally filtered by conversation |
 | GET | `/v1/agent-runs/{id}` | Run metadata |
 | POST | `/v1/agent-runs/{id}/cancel` | CAS to `cancelled`, cancel runtime/provider |
 
 `AgentRun`: id, conversation, status, assistant/version, model, timestamp,
 `cancel_requested_at`. The events remain in the conversation/SSE.
+
+Pass `conversation_id` to restrict the list before pagination and `limit` to
+choose a page size from 1 to 200. For the next page, send `before` with the last
+row's `created_at` and `id` joined by a comma. Results are ordered by newest
+creation time, then ascending ID for tied timestamps.
 
 ## Real deletion
 

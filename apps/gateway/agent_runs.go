@@ -4,14 +4,52 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
 )
 
+type agentRunListOptions struct {
+	ConversationID string
+	BeforeTime     *time.Time
+	BeforeID       string
+	Limit          int
+}
+
+func parseAgentRunList(r *http.Request) (agentRunListOptions, bool) {
+	query := r.URL.Query()
+	options := agentRunListOptions{ConversationID: query.Get("conversation_id"), Limit: 200}
+	if options.ConversationID != "" && !validID(options.ConversationID) {
+		return options, false
+	}
+	if raw := query.Get("before"); raw != "" {
+		timestamp, id, found := strings.Cut(raw, ",")
+		createdAt, err := time.Parse(time.RFC3339Nano, timestamp)
+		if !found || err != nil || !validID(id) {
+			return options, false
+		}
+		options.BeforeTime, options.BeforeID = &createdAt, id
+	}
+	if raw := query.Get("limit"); raw != "" {
+		limit, err := strconv.Atoi(raw)
+		if err != nil || limit < 1 || limit > 200 {
+			return options, false
+		}
+		options.Limit = limit
+	}
+	return options, true
+}
+
 func (s *server) agentRunRoutes(r chi.Router) {
 	r.With(requireScope("agent-runs:read")).Get("/v1/agent-runs", func(w http.ResponseWriter, r *http.Request) {
-		runs, e := s.store.AgentRuns(r.Context())
+		options, ok := parseAgentRunList(r)
+		if !ok {
+			problem(w, 422, "invalid_run_filter")
+			return
+		}
+		runs, e := s.store.AgentRuns(r.Context(), options)
 		if e != nil {
 			storeError(w, e)
 			return

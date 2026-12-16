@@ -41,6 +41,12 @@ test('creates a document assistant and opens the cited source', async ({ page, c
   const [sourcePage] = await Promise.all([context.waitForEvent('page'), source.click()]);
   await expect(sourcePage.getByRole('heading', { name: 'manuale.txt' })).toBeVisible();
   await expect(sourcePage.getByText('Premi Reset per cinque secondi.')).toBeVisible();
+  await sourcePage.close();
+
+  await page.reload();
+  await expect(page.getByRole('link', { name: /Fonte/ })).toHaveAttribute('href', new RegExp(`/knowledge-bases/${knowledgeBase}/documents/`));
+  await page.getByRole('link', { name: 'Cronologia' }).click();
+  await expect(page.getByRole('link', { name: /Fonte/ })).toHaveAttribute('href', new RegExp(`/knowledge-bases/${knowledgeBase}/documents/`));
 });
 
 test('requires write scopes and rebuilds an incompatible index', async ({ page, context }) => {

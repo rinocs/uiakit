@@ -714,8 +714,13 @@ class AgentRunsResource {
     this.#client = client;
   }
 
-  list(options: { signal?: AbortSignal } = {}): Promise<AgentRun[]> {
-    return this.#client.request(operations.listAgentRuns, options);
+  list(
+    options: { conversationId?: string; before?: string; limit?: number; signal?: AbortSignal } = {},
+  ): Promise<AgentRun[]> {
+    return this.#client.request(operations.listAgentRuns, {
+      query: { conversation_id: options.conversationId, before: options.before, limit: options.limit },
+      signal: options.signal,
+    });
   }
 
   get(
